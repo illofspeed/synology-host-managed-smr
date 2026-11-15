@@ -61,27 +61,6 @@ The full read-only checklist, with a go/no-go table, is in
 [01, section 5](01-requirements-and-risks.md#5-check-your-nas-before-you-build-anything-read-only).
 Do not continue until every check there passes.
 
-## Known risk: a kernel panic in DSM's own storage driver
-
-> [!CAUTION]
-> On **2026-09-24** the author's NAS kernel panicked inside Synology's `mv14xx` driver. That
-> is the driver of the **production** controller with DSM's 12 disks, not the passed-through
-> one. About five minutes earlier, the watcher had attached the 88SE9235 to a guest that had
-> just been started. In the minutes before the panic, a RAID5 create and `mkfs.xfs` sent
-> sustained writes through it. The NAS rebooted by itself, and DSM's arrays came back clean.
->
-> The only earlier crash (2026-09-19) was not captured. It happened in the same second as a
-> watchdog reset of a VMM guest that was carrying the same passed-through controller. So
-> **2 of 2 known crashes** line up with the passthrough. **The mechanism is not proven.**
->
-> Since then the setup has carried many hours of heavy I/O without the panic coming back. That
-> includes a 3.5-hour, 491 GiB Hyper Backup run the same afternoon, further guest starts with
-> attach, and a combined stress test on 2026-09-26.
->
-> If you build this, you accept the risk on your own hardware. Keep current backups of DSM's
-> own volumes. Prefer clean guest shutdowns to forced ones. Details and the author's working
-> rules: [01, section 7.1](01-requirements-and-risks.md#71-nas-kernel-panic-in-dsms-own-storage-driver).
-
 ## How it works
 
 ```text
@@ -604,8 +583,7 @@ Examples: rebuilding the guest, or testing a different guest on the same drives.
 
 > [!WARNING]
 > **Pulling the controller out from under a mounted pool causes I/O errors and can damage
-> data.** Release the pool in the old guest first. The panic of 2026-09-24 followed this
-> kind of move (controller moved, guest started, heavy writes within minutes). Move the
+> data.** Release the pool in the old guest first. Move the
 > controller only when you have to.
 
 1. **In the old guest,** stop everything that writes to the pool. Then either shut the guest
@@ -659,7 +637,7 @@ To move back, reverse the steps and restore the saved `attach.conf.<OLD_GUEST_NA
 |---|---|---|
 | Reboot **inside** the guest (`systemctl reboot`) | Stays attached. QEMU keeps running. | Nothing needed. Drives are probed during the guest's boot. |
 | Guest shut down and started again (VMM power cycle) | The attach is gone. VMM rebuilds the guest's definition. The binding to `vfio-pci` stays. | The watcher re-attaches within about 15 s of the guest reaching `running`. Drives appear 1–3 min later. |
-| Forced stop (power off) of the guest | Same as a power cycle | Same. Avoid forced stops and resets: the 2026-09-19 crash coincided with a watchdog reset of a guest that carried the controller. |
+| Forced stop (power off) of the guest | Same as a power cycle | Same. Prefer clean shutdowns to forced stops. |
 | NAS reboot | Everything is gone. `driver_override` is a runtime setting, so DSM's `ahci` driver takes the controller again at boot. | The rc.d hook starts the watcher, VMM starts the guest, and the watcher attaches it. |
 
 ## Optional: nested virtualization

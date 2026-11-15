@@ -644,9 +644,7 @@ above it.
   DMA alias when an IOMMU translates its DMA. Upstream 4.4.302's quirk list
   covers other 92xx devices but not the 9235. **Whether Synology's 4.4.302
   kernel carries an equivalent is unknown.** This is an open lead about how
-  the passed-through controller behaves under DSM's IOMMU, **not an
-  explanation of the 2026-09-24 panic**, which happened in the driver of a
-  different controller. Checking the NAS kernel log for DMAR faults right
+  the passed-through controller behaves under DSM's IOMMU. Checking the NAS kernel log for DMAR faults right
   after an attach would test it; that has not been done.
 - **Proxmox forum: drives not detected on a Marvell 88SE9230** —
   <https://forum.proxmox.com/threads/drives-are-not-detected-on-sata-card-with-marvell-88se9230-chipset.38102/>,
@@ -733,9 +731,8 @@ What this repository does **not** add:
   dm-zoned, v4 applied then reverted pending a bugfix/enhancement split)
   and one dmzadm fix (merged in dm-zoned-tools).
 - Evidence that the design is safe in general. It goes against the published
-  advice in [section 3](#3-published-advice-against-this-design), it has run
-  for days on one system, and one NAS kernel panic remains unexplained
-  ([01, section 7.1](01-requirements-and-risks.md#71-nas-kernel-panic-in-dsms-own-storage-driver)).
+  advice in [section 3](#3-published-advice-against-this-design), and it has
+  run for days on one system.
 - Evidence for any hardware other than a DS3622xs+ with a DX1222 and three
   HC680s.
 
@@ -874,7 +871,7 @@ Three research passes ran independently. Queries are listed as they were run.
 - TrueNAS forums host managed SMR HC620 2025 2026 dm-zoned OR VM workaround
 - "dm-zoned" "blocked for more than" OR "hung task" dmz reclaim 2025 OR 2026
 - mdadm man page --assume-clean raid5 parity mismatch
-- synology "mv14xx" kernel panic OR crash; Synology "88SE1475" OR "mv14xx" driver
+- Synology "88SE1475" OR "mv14xx" driver
 - xpenology SA6400 VM slow boot acpi_pm clocksource kvm-clock RR loader; RR
   loader SA6400 custom kernel kvm-clock
 - "started to look into HM SMR drives" chia linux; "Western Digital HSMR 18TB

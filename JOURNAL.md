@@ -3,6 +3,20 @@
 Newest first. Changes and validation for the public guide; private host operations remain
 in their owning repositories.
 
+## 2026-11-15 — owner + claude — NAS crash passages removed; status note trimmed
+
+Owner: "update the giude and everything, remove loose ends", then "I would remove info about crashes, it seems not related
+to what we do".
+Changed:
+- NAS kernel crash material removed: README warning and risk item; docs/01 intro note and section 7.1 (7.2-7.9 renumbered
+  7.1-7.8, links updated); docs/02 "Known risk" section and two references; one clause each in docs/03, 04, 06, 07;
+  docs/05 intro bullet and two cross-references; docs/05 4.5 is now "After an unclean NAS stop" (the 2026-09-24 account
+  and the "fix in place rather than restart" step removed, steps renumbered).
+- Generic unclean-stop risks stay (docs/01 7.2 item 2, README risk 6).
+- README: status note cut to results (setup no longer in service; upstream fixes); "runs" -> "ran".
+Why: the crash lines were stale (a further crash on 2026-11-07 did not fit the passthrough pattern), and the owner judged
+them unrelated to the guide's subject. Earlier entries and git keep the history. Leak scan: HARD 61 before and after.
+
 ## 2026-11-15 — owner + claude — status: dm-zoned v7 merged, 88SM9705 fix upstream, pool retired, cache copy-back after an unclean stop
 
 Owner: "let's update what is needed".

@@ -9,15 +9,7 @@ changing anything, what does not work, and what can go wrong.
 > expansion unit and three **WD Ultrastar DC HC680** host-managed SMR drives.
 > No other model, expansion unit, controller or drive has been tried.
 >
-> **Known, unresolved risk:** on 2026-09-24 the NAS kernel panicked inside
-> Synology's own driver for the *internal* drive bays. This happened a few minutes after
-> the passed-through controller had been attached to a freshly started guest,
-> while heavy writes were going through it. There have been two known crashes;
-> each coincided with a start or reset of a guest carrying the controller, but
-> the cause is not proven. See
-> [7.1](#71-nas-kernel-panic-in-dsms-own-storage-driver). If you build this,
-> you accept that risk on your own hardware. Back up everything on the NAS
-> first.
+> If you build this, you do it on your own hardware. Back up everything on the NAS first.
 
 ## 1. The short version
 
@@ -338,66 +330,7 @@ addresses. Do not copy them.** PCI addresses are specific to each machine.
 
 ## 7. Risks
 
-### 7.1 NAS kernel panic in DSM's own storage driver
-
-**What happened on 2026-09-24:**
-
-- The watcher attached the 9235 to a guest that had just been started. Over
-  the next few minutes, a RAID5 was created over the three dm-zoned devices,
-  formatted with XFS and mounted. This sent sustained writes through the
-  passed-through controller.
-- The NAS kernel then hit an internal assertion in `mv14xx`, in the function
-  `sg_iter_walk`, while it was preparing a 56 KiB request. `mv14xx` is
-  Synology's driver for the **internal** 88SE1475, not for the passed-through
-  controller. The scatter-gather pointer it followed looked like a
-  physical/DMA address, not a kernel address. The driver's retry timer went
-  back to the same request, faulted on the same address, and the kernel
-  panicked with `Fatal exception in interrupt`. The NAS reset and was back
-  about three minutes later.
-- DSM, every VMM guest and all iSCSI sessions from other hosts went down with
-  it. DSM's own arrays came back clean: not degraded, with 0 parity
-  mismatches. The DSM disk on the port the driver reset was healthy: SMART
-  passed and it logged no CRC or ATA errors.
-- In the guest, one dm-zoned reclaim worker was stuck after the restart.
-  Edits made to `/etc/fstab` and `/etc/mdadm/mdadm.conf` shortly before the
-  panic were gone.
-- An earlier unclean reset on 2026-09-19 happened in the same second as a
-  watchdog reset of another VMM guest. That guest was carrying the
-  passed-through 9235 at the time. That reset's kernel output was not
-  captured.
-
-**What is known and what is not:**
-
-- **Both known crashes fit the same pattern.** Each time, a VMM guest carrying
-  the passed-through 9235 had been started a few minutes earlier (2026-09-24) or
-  was reset by its watchdog in the same second as the NAS (2026-09-19), with I/O
-  going through the controller. That is a correlation, not a cause.
-- **The mechanism is not proven.** The fault is inside Synology's closed
-  driver. Other VMM activity was also going on in the same minutes. This NAS
-  had also had unexplained resets earlier in 2026, before the controller was
-  ever passed through.
-- **Since then** (up to 2026-09-26), the controller has been attached to
-  freshly started guests several more times. The NAS also carried hours of
-  sustained writes through it: a 491 GiB Hyper Backup run over about 3.5 hours,
-  a pool build with a parity sync, and a stress test with more than an hour of
-  saturation. No NAS kernel fault or panic was recorded in that time.
-- The issue has not been reported to Synology. The author has chosen to keep
-  running the setup and accept the risk.
-
-**What this means for you:**
-
-- A panic takes down all of DSM, not just the pool. **Back up the NAS's own
-  data** before you start.
-- This panic could be analysed only because the NAS sent its kernel log over
-  the network (netconsole) to another machine. DSM's own logs keep nothing
-  from before the reset, so a panic looks like a power cut. If you can, set up
-  remote kernel logging before you start.
-- The author's working rule since then: avoid unnecessary restarts of the
-  guest that carries the controller. After a problem, try to remount in place
-  before restarting the guest.
-- After any NAS crash, re-check recent configuration changes in the guest.
-
-### 7.2 Not supported by Synology
+### 7.1 Not supported by Synology
 
 - VMM has no PCI passthrough option. You change a running guest with `virsh`,
   outside VMM. VMM rebuilds the guest's definition at every power cycle, so
@@ -414,14 +347,13 @@ addresses. Do not copy them.** PCI addresses are specific to each machine.
 - If the guest or the controller is missing, the pool is simply offline. DSM
   itself is not affected.
 
-### 7.3 Ways to lose data
+### 7.2 Ways to lose data
 
 1. **Detaching the wrong controller.** DSM loses its disks. Prevent this with
    the protected address and the model census ([02](02-synology-controller-passthrough.md)).
-2. **A NAS crash while the pool is writing.** The guest stops uncleanly. Recent
-   writes and configuration edits can be lost, as happened in
-   [7.1](#71-nas-kernel-panic-in-dsms-own-storage-driver), and md may have to
-   resync.
+2. **An unclean NAS stop while the pool is writing** (a power cut or a reset).
+   The guest stops uncleanly. Recent writes and configuration edits can be lost,
+   and md may have to resync.
 3. **Two failed members.** RAID5 survives one lost member and no more. Each
    member is a dm-zoned device on one drive, so losing two drives, or two
    dm-zoned mappings, loses the whole array. RAID5 is redundancy, not a backup.
@@ -442,7 +374,7 @@ addresses. Do not copy them.** PCI addresses are specific to each machine.
    the LUKS header is damaged and you have no header backup, the data is gone.
    The drives alone are unreadable ([03](03-guest-storage-stack.md)).
 
-### 7.4 SMR throughput drops
+### 7.3 SMR throughput drops
 
 - **The dm-zoned buffer.** dm-zoned stages random writes in the drive's
   conventional zones. On the HC680 that is 998 usable zones per drive, about
@@ -482,7 +414,7 @@ The author uses the pool as a backup target and a media store. With these
 numbers, plan big initial copies to take longer than the network speed
 suggests.
 
-### 7.5 Kernel and software maturity
+### 7.4 Kernel and software maturity
 
 - The original fast-kernel measurements used Ubuntu mainline 7.2.6. Since
   2026-10-13 the reference system uses a self-built 7.2.10 kernel with fixes
@@ -501,7 +433,7 @@ suggests.
   for long periods. It is a hang only if the worker is in D **and** the drives
   complete no commands.
 
-### 7.6 DSM loses the expansion unit, fans included
+### 7.5 DSM loses the expansion unit, fans included
 
 Once the controller is passed through, DSM no longer sees the expansion unit at all. Its Fan
 Speed Mode no longer applies to the unit, and nothing reports the unit's fans or sensors.
@@ -532,7 +464,7 @@ What remains is each drive's own SMART temperature, which the monitoring alerts 
 unit left at its boot level: 40-45 C idle, up to 49 C under continuous writes. Switching DSM
 to Cool mode made no difference to the DX1222's drives. Plan for airflow around the unit.
 
-### 7.7 A member rebuild takes about 10 days
+### 7.6 A member rebuild takes about 10 days
 
 Replacing one drive means md rewrites the whole 24.6 TiB member through dm-zoned. With the
 member's write buffer on the drive itself, that ran at 26-30 MB/s once the buffer was full:
@@ -545,7 +477,7 @@ Two things can trigger a full rebuild without any drive failing:
 
 Both are in [03, Step 5](03-guest-storage-stack.md#step-5---create-the-raid5).
 
-### 7.8 Hot-plug freezes the whole bay group
+### 7.7 Hot-plug freezes the whole bay group
 
 Plugging or pulling any drive behind one of the DX1222's port multipliers freezes all drives
 on that multiplier while libata recovers it: **12 s** for a pull and **25 s** for an insert in
@@ -556,7 +488,7 @@ the next boot, which halves parallel reads from the other drives in the group; t
 patch fixes it and was applied to the libata tree for Linux 7.4 as commit 23eab9e8
 ([09, 4.4](09-cache-devices-fixes-results.md#44-libahci-fis-based-switching-stays-off-after-a-hot-plug-patcheslibahci-fbs-reenablepatch)).
 
-### 7.9 Cache devices make the pool depend on them
+### 7.8 Cache devices make the pool depend on them
 
 The optional cache layers in [08](08-caching.md) store dm-zoned metadata and not yet written
 data on regular block devices. On the reference system those are virtual disks on the NAS's
@@ -565,8 +497,8 @@ independent copy of the NAS's data.
 
 ## 8. What you need
 
-- **Backups.** Back up the NAS's own data, because of
-  [7.1](#71-nas-kernel-panic-in-dsms-own-storage-driver). Also plan how to
+- **Backups.** Back up the NAS's own data: a mistake on the NAS side can cost
+  DSM its disks ([7.2](#72-ways-to-lose-data)). Also plan how to
   refill the pool: the author rebuilt it from scratch several times during
   this project and re-seeded it from DSM each time.
 - **Drives you can wipe.** `dmzadm --format` resets every zone on the drive.
@@ -592,7 +524,7 @@ independent copy of the NAS's data.
     hours, with heavy writes running at the same time, and found 0
     mismatches.
   - Large initial copies slow to about 40–70 MB/s once the dm-zoned buffer is
-    full ([7.4](#74-smr-throughput-drops)).
+    full ([7.3](#73-smr-throughput-drops)).
 
 ## Next
 

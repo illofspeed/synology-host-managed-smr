@@ -15,8 +15,7 @@ that comes back on its own after every reboot.
 >   the dm-zoned fixes in-tree. The approach only works when the
 >   zoned drives sit on a controller that DSM does not use for its own disks. That rules out,
 >   for example, a DS1821+ in this layout. See
->   [01-requirements-and-risks.md](01-requirements-and-risks.md), including the NAS kernel
->   panic that is still unexplained.
+>   [01-requirements-and-risks.md](01-requirements-and-risks.md).
 > - Several steps **destroy data** and are marked **DESTRUCTIVE**. Back up anything that is
 >   on these drives before you start.
 

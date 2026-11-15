@@ -2,7 +2,7 @@
 
 Synology DSM cannot use host-managed SMR (zoned) drives at all: every DSM
 kernel for Synology's own hardware is built without `CONFIG_BLK_DEV_ZONED`.
-This repository documents how the author runs three such drives with a
+This repository documents how the author ran three such drives with a
 Synology anyway. The drives sit in an expansion unit behind a SATA controller
 that DSM does not use for its own disks. A watcher on the NAS hands that
 **whole controller** to a Debian 13 / OpenMediaVault 8 guest in DSM's Virtual
@@ -13,11 +13,10 @@ system with the scripts, units, configs and monitoring it uses, the
 measurements taken on it, and the failures found on the way.
 
 > [!NOTE]
-> **Status (as of 2026-11-15): the author no longer runs this pool on the Synology.** On 2026-10-23
-> the three drives moved from the DX1222 to a separate Linux host running the same stack, volume
-> cache included; that pool was retired on 2026-11-14, and the drives now serve as a test lab for
-> zoned file systems. This guide stays as the as-built record of the Synology setup. Upstream
-> fixes that came out of it: [patches/upstream](patches/upstream/README.md).
+> **Status (as of 2026-11-15): this setup is no longer in service.** The guide stays as its
+> as-built record. Upstream fixes that came out of it: the dm-zoned fixes merged for Linux 7.4,
+> the libahci FBS fix in 7.4-rc1, and the 88SM9705 port multiplier fix queued for stable
+> ([patches/upstream](patches/upstream/README.md)).
 
 > [!IMPORTANT]
 > **Tested hardware: exactly one setup.**
@@ -46,19 +45,6 @@ measurements taken on it, and the failures found on the way.
 > your NAS with the read-only steps in
 > [01, section 5](docs/01-requirements-and-risks.md#5-check-your-nas-before-you-build-anything-read-only)
 > before you buy drives.
-
-> [!WARNING]
-> **Known, unresolved risk.** On 2026-09-24 the NAS kernel panicked inside
-> Synology's `mv14xx` driver, the driver of DSM's **own** controller, a few
-> minutes after the passed-through 88SE9235 had been attached to a freshly
-> started guest, while heavy writes went through it. Both known crashes of this
-> NAS coincided with a start or reset of a guest carrying the 9235 (the uncaptured
-> 2026-09-19 reset happened in the same second as a watchdog reset of the guest
-> then carrying it), but the mechanism is **not proven**. Since
-> then the setup has carried many hours of heavy I/O without a recurrence. If
-> you build this, you accept that risk on your own hardware. **Back up the
-> NAS's own data first.** Details:
-> [01, section 7.1](docs/01-requirements-and-risks.md#71-nas-kernel-panic-in-dsms-own-storage-driver).
 
 ## Architecture
 
@@ -219,13 +205,10 @@ below were an experiment.
 
 ## Known risks, in brief
 
-1. **NAS kernel panic** in DSM's own storage driver, correlated 2 of 2 with
-   passthrough activity, cause unproven (see the warning above). A panic takes
-   down all of DSM, not just the pool.
-2. **Not supported by Synology.** VMM has no PCI passthrough; the controller is
+1. **Not supported by Synology.** VMM has no PCI passthrough; the controller is
    attached with `virsh` as root, outside VMM. Any DSM update may change what
    this depends on.
-3. **Two historical D-state incidents remain undiagnosed.** Both occurred on 7.2.6
+2. **Two historical D-state incidents remain undiagnosed.** Both occurred on 7.2.6
    after reassembly following a NAS power event. Incident 1 partly fits the later
    reproduced idle CPU loop; incident 2 lacks the buffer/activity evidence needed
    to establish that link. Neither has captured stacks. The corrected dm-zoned
@@ -234,37 +217,37 @@ below were an experiment.
    ([05, 2](docs/05-operations-monitoring-performance.md#2-monitoring)).
    Prefer the corrected module to the old reclaim-kick timer: a kick on stock
    dm-zoned can start the CPU loop when reclaim runs out of work.
-4. **It goes against published advice.** Western Digital's zoned storage
+3. **It goes against published advice.** Western Digital's zoned storage
    documentation does not recommend dm-zoned, and nobody else was found
    running md RAID on top of it ([07](docs/07-prior-art.md)).
-5. **Throughput is uneven.** It drops to roughly 40–70 MB/s once the dm-zoned
+4. **Throughput is uneven.** It drops to roughly 40–70 MB/s once the dm-zoned
    buffer is full, and it depends heavily on the guest kernel.
-6. **The reference kernel is maintained manually**, with no automatic security
+5. **The reference kernel is maintained manually**, with no automatic security
    updates. The earlier fast-kernel measurements used Ubuntu mainline 7.2.6. The
    current kernel.org 7.2.10 build includes later stable fixes. Kernels 7.2.0–7.2.6 have a SLUB freelist race that 7.2.7
    fixes (rated low risk: the only known trigger is a deliberate exploit).
-7. **Ways to lose data:** detaching the wrong controller; a NAS crash during
-   writes; two failed members (RAID5 survives one); skipping the full `repair`
+6. **Ways to lose data:** detaching the wrong controller; an unclean NAS stop
+   during writes; two failed members (RAID5 survives one); skipping the full `repair`
    after `mdadm --create --assume-clean` (an earlier build had 752 parity
    mismatches); losing the LUKS keyfile and every passphrase. RAID5 is not a
    backup.
-8. **DSM loses the expansion unit.** With the controller passed through, DSM
+7. **DSM loses the expansion unit.** With the controller passed through, DSM
    no longer sees the DX1222, so its fan-speed setting no longer applies to it
    and nothing reports the unit's own fans or sensors. Only the drives' SMART
    temperatures remain, and the monitoring alerts on those
-   ([01, 7.6](docs/01-requirements-and-risks.md#76-dsm-loses-the-expansion-unit-fans-included)).
-9. **A member rebuild takes about 10 days** without a cache device, with no redundancy
+   ([01, 7.5](docs/01-requirements-and-risks.md#75-dsm-loses-the-expansion-unit-fans-included)).
+8. **A member rebuild takes about 10 days** without a cache device, with no redundancy
    meanwhile. The array has no write-intent bitmap (mdadm skips it with `--run`), and
    `mdadm-last-resort` can start it without a slow member at boot. Either turns a short
    hiccup into a full rebuild; both are covered in
    [03, Step 5](docs/03-guest-storage-stack.md#step-5---create-the-raid5)
-   ([01, 7.7](docs/01-requirements-and-risks.md#77-a-member-rebuild-takes-about-10-days)).
-10. **Optional cache layers tie the pool to the cache device.** With cache devices on the
+   ([01, 7.6](docs/01-requirements-and-risks.md#76-a-member-rebuild-takes-about-10-days)).
+9. **Optional cache layers tie the pool to the cache device.** With cache devices on the
     NAS's own volume, losing that volume loses the pool too
-    ([01, 7.9](docs/01-requirements-and-risks.md#79-cache-devices-make-the-pool-depend-on-them)).
+    ([01, 7.8](docs/01-requirements-and-risks.md#78-cache-devices-make-the-pool-depend-on-them)).
     The recommended setup keeps only a volume cache permanently and gives a member a cache device
     only while it is being rebuilt (see [Measured results](#measured-results)).
-11. **The published scripts are adapted, not the exact as-built files.** The
+10. **The published scripts are adapted, not the exact as-built files.** The
    NAS watcher, its boot hook and the metrics script were made configurable
    and gained extra checks. The watcher and hook were exercised against a
    simulated sysfs tree, not on a Synology, and the published metrics script

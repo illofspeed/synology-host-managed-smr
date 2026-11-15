@@ -15,10 +15,6 @@ to monitor it, routine maintenance, and what to do when something breaks.
 >   through **whole** to the guest. If your zoned drives would share the controller that DSM
 >   boots and runs from, as they would on a DS1821+ in this layout, none of this applies.
 >   See [01-requirements-and-risks.md](01-requirements-and-risks.md).
-> - The NAS kernel panicked once in DSM's own storage driver shortly after the controller
->   was attached to a freshly started guest and heavy writes went through it. The cause is
->   unproven. Read [01, section 7.1](01-requirements-and-risks.md#71-nas-kernel-panic-in-dsms-own-storage-driver)
->   and keep backups.
 
 Names used here are the ones from [03-guest-storage-stack.md](03-guest-storage-stack.md):
 mappers `dz1..dz3`, array `/dev/md/hc680` (`md127`), LUKS mapping `hc680crypt`, mount point
@@ -210,7 +206,7 @@ The progress counters do. **A hang is D state while the drive completes no comma
 The two real incidents, both on kernel 7.2.6, both right after the array was reassembled
 following a power event on the NAS:
 
-1. After the NAS kernel panic, the chain reassembled the mappers and the array by itself, but
+1. After an unclean reset of the NAS, the chain reassembled the mappers and the array by itself, but
    one reclaim worker sat in D with zero disk I/O (write counters frozen). The pool held no
    data and the buffer was completely free (998/998). It went away only when the guest was
    restarted.
@@ -496,10 +492,8 @@ that case ([4.2](#42-stuck-reclaim-worker)).
 
 ### 2.8 What this monitoring does not cover
 
-- **The NAS.** A kernel panic in DSM, DSM's own arrays, and the attach watcher are not
-  watched here. A missing controller shows up only indirectly, as `Hc680PoolDown` or
-  `Hc680MetricsStale`. The author sends the NAS kernel log to another machine over netconsole,
-  which is the only reason the panic could be analysed ([01](01-requirements-and-risks.md)).
+- **The NAS.** DSM's own arrays and the attach watcher are not watched here. A missing
+  controller shows up only indirectly, as `Hc680PoolDown` or `Hc680MetricsStale`.
 - **The guest's kernel log.** No rule here matches kernel messages. The lesson from the
   earlier btrfs design was that only kernel log lines showed a silent failure
   ([06](06-alternatives-and-lessons.md)). If you ship logs to a log server, consider alerting
@@ -816,9 +810,7 @@ wrong target is a **surviving member**.
    fixes it and was applied to the libata tree for Linux 7.4 as commit 23eab9e8. If you run anything
    with short timeouts on the pool, stop it first. The
    conservative route still exists: shut the guest down cleanly, swap the drive, start the
-   guest; the watcher re-attaches the controller. Remember that starting a guest that carries
-   the controller is the situation the NAS panic was correlated with
-   ([01, 7.1](01-requirements-and-risks.md#71-nas-kernel-panic-in-dsms-own-storage-driver)).
+   guest; the watcher re-attaches the controller.
 
    On the NAS: while a drive is missing, or if the new drive is a different model, the
    watcher's model census no longer matches (`ZONED_COUNT`, `ZONED_MODEL`). While the
@@ -947,7 +939,7 @@ wrong.
    unit because `ConditionPathExists` was not met. If the file exists, the two UUIDs must
    be the same.
 
-   > **Why compare UUIDs:** after a rebuild of the array, and again after the NAS crash
+   > **Why compare UUIDs:** after a rebuild of the array, and again after an unclean NAS stop
    > (4.5), `mdadm.conf` still held the old array's UUID. `mdadm --assemble --scan` then finds
    > nothing to assemble. Read the right line from the members, not from the kernel
    > (`mdadm --detail --scan` only lists arrays that are running):
@@ -1009,7 +1001,7 @@ wrong.
    ```
 
    The UUID in fstab (or in OMV's mount entry) must be the filesystem's UUID. After a rebuild
-   and after the NAS crash, fstab still pointed at the old filesystem.
+   and after an unclean NAS stop, fstab still pointed at the old filesystem.
 
 6. **Bring it up.** After fixing the cause, start the mount. It pulls in every unit of the
    chain that is not running yet:
@@ -1087,8 +1079,7 @@ hang, or the pool did not mount after a restart and a `dmz_rwq_*` worker is in D
    The pool reassembles, unlocks and mounts by itself. A reboot inside the guest keeps the
    controller attached. If the reboot hangs because the stuck device blocks the shutdown,
    the remaining option is a power off and start from VMM. That is a guest start with the
-   controller, the situation the NAS panic was correlated with, and the watcher has to
-   re-attach the controller. How the guest was restarted in the incident that needed it was
+   controller, and the watcher has to re-attach it. How the guest was restarted in the incident that needed it was
    not recorded.
 
 6. **After the reboot:** check `cat /proc/mdstat` and let any resync finish, then run a
@@ -1217,19 +1208,16 @@ After the attach, the drives take 1 to 3 minutes to appear in the guest. If the 
 already given up, start it again in the guest with `systemctl start srv-hc680.mount`
 (4.1 step 6).
 
-### 4.5 After a NAS crash
+### 4.5 After an unclean NAS stop
 
-A NAS crash takes the guest down without a clean shutdown. After the author's 2026-09-24
-panic, the NAS was back a few minutes later, the guest was running again, the watcher
+A power cut or reset of the NAS takes the guest down without a clean shutdown. In the
+author's case the NAS was back a few minutes later, the guest was running again, the watcher
 re-attached the controller, and the chain reassembled the mappers and the array by itself.
 The pool still did not mount: edits to `/etc/fstab` and `/etc/mdadm/mdadm.conf` made shortly
-before the panic were gone, so both still held the old UUIDs, and one reclaim worker was
-stuck.
+before were gone, so both still held the old UUIDs, and one reclaim worker was stuck.
 
 1. **On the NAS:** check DSM's own storage first (Storage Manager, or `cat /proc/mdstat` on
-   DSM). After the panic, DSM's arrays came back clean. If you capture the NAS kernel log
-   remotely (netconsole), save the lines from before the reset now: DSM itself keeps nothing
-   from before a panic ([01](01-requirements-and-risks.md)).
+   DSM).
 
 2. **Check that the controller came back:** 4.4. At NAS boot the watcher is started by the rc.d
    hook and attaches the controller once VMM has started the guest. Whether VMM starts the
@@ -1241,7 +1229,7 @@ stuck.
    ls -l --time-style=long-iso /etc/fstab /etc/crypttab /etc/mdadm/mdadm.conf /etc/zonedpool/
    ```
 
-   Anything you changed shortly before the crash may be back to its old version. Compare the
+   Anything you changed shortly before the stop may be back to its old version. Compare the
    UUIDs in `mdadm.conf` and fstab with the real ones (4.1 steps 3 and 5). The mechanism of
    that loss was not investigated. Running `sync` after editing files that matter for boot is
    a cheap precaution, but it was not tested against this failure.
@@ -1249,21 +1237,17 @@ stuck.
 4. **Walk the chain** (4.1) and **check for a stuck reclaim worker** (4.2). Both incidents of
    a stuck worker came right after a power event on the NAS.
 
-5. **Prefer fixing in place over restarting the guest.** In the 2026-09-24 incident the
-   author deliberately did not restart the guest at first, because restarting a guest that
-   carries the controller is the correlated trigger.
-
-6. **md:** `cat /proc/mdstat`. A `repair` or `check` that was running can come back as a
+5. **md:** `cat /proc/mdstat`. A `repair` or `check` that was running can come back as a
    `resync` from its checkpoint (seen after the NAS was shut down during a repair). Let it
    finish, then run a `check` if you want a trustworthy mismatch
    count (3.2). `mdadm --detail /dev/md/hc680 | grep -i bitmap` shows whether the array has a
    write-intent bitmap, which limits a resync after an unclean stop to the dirty regions.
 
-7. **XFS** replays its log at mount. The author's pool mounted without further action. If it
+6. **XFS** replays its log at mount. The author's pool mounted without further action. If it
    refuses to mount, read `dmesg` first. `xfs_repair -n /dev/mapper/hc680crypt` on the
    unmounted filesystem only reports and changes nothing. It was never needed here.
 
-8. **Backups that were running during the crash:** run Hyper Backup's integrity check on the
+7. **Backups that were running during the stop:** run Hyper Backup's integrity check on the
    task in DSM. In an earlier incident with the old design, that check was what found
    damaged index files.
 
@@ -1284,7 +1268,7 @@ stuck.
 | `xfs_scrub_all.timer` on a kernel with online scrub | A full media scan at a fixed time each month | Decide, and disable if unwanted (3.4) |
 | Writing to an unmounted mount point | Filled a test machine's root disk | `mountpoint -q` guard before any bulk write (3.3) |
 | Restarting `zonedpool-dmzassemble` | Would restart the whole chain and unmount the pool | Run the script directly (3.7, 4.1) |
-| Old UUIDs after a rebuild or crash | The array or filesystem did not come up | Compare UUIDs (4.1) |
+| Old UUIDs after a rebuild or an unclean stop | The array or filesystem did not come up | Compare UUIDs (4.1) |
 | Editing `attach.conf` without restarting the watcher | The controller went to the old guest | Restart the watcher (4.4) |
 | Formatting the wrong drive during a replacement | Would destroy a degraded array | Check the serial three times (3.7) |
 | Trusting the idle drain on stock 7.2.6 | Buffers stayed two thirds full for hours on an idle pool | Use the corrected module; old kick timer caveat in 1.2.1 |

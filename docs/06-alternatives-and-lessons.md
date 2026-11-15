@@ -36,7 +36,7 @@ not tried is marked as such.
 | 09-17 to 09-19 | Zoned btrfs + mergerfs + SnapRAID pool, then hosted in a Proxmox VE guest in VMM, seeded with an 11 TiB Hyper Backup. The integrity check and a restore test both passed |
 | 09-20 | Pool moved to an OpenMediaVault 8 guest in VMM |
 | 09-21 to 09-23 | Four btrfs failures. Two backup seeds destroyed |
-| 09-24 | Drives wiped and the pool rebuilt as dm-zoned → md RAID5 → XFS. The NAS kernel panic in `mv14xx` happened the same day ([01, 7.1](01-requirements-and-risks.md#71-nas-kernel-panic-in-dsms-own-storage-driver)) |
+| 09-24 | Drives wiped and the pool rebuilt as dm-zoned → md RAID5 → XFS. |
 | 09-24 to 09-25 | Nested-DSM tests: first a stock DS3622xs+ image, then SA6400 with RR's custom kernel, then a DSM pool on the dm-zoned mappers |
 | 09-25 evening | Decision: return the drives to the OpenMediaVault guest |
 | 09-26 | LUKS2 added, guest kernels compared, stress test run |

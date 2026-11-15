@@ -18,8 +18,7 @@ DSM never sees the drives themselves. Everything goes over the network into the 
 > `7.2.6-070206-generic`. The guest gets the **whole SATA controller** the zoned drives sit
 > behind, so the approach depends on that controller being one that DSM does not use for its
 > own disks. It will not work where the zoned drives would share the controller DSM boots
-> and runs from, for example on a DS1821+ in this layout. The NAS kernel panic from
-> 2026-09-24 is still unexplained. Read
+> and runs from, for example on a DS1821+ in this layout. Read
 > [01-requirements-and-risks.md](01-requirements-and-risks.md) before you build this, and
 > keep backups.
 
@@ -932,7 +931,7 @@ the media share.
 | [examples/fstab.example](../examples/fstab.example) | The OMV-generated fstab lines: pool mount with the ordering options, and the NFS bind mount |
 | [systemd/zonedpool-mdassemble.service](../systemd/zonedpool-mdassemble.service), [systemd/zonedpool-cryptopen.service](../systemd/zonedpool-cryptopen.service) | The units the mount options refer to |
 
-- Requirements and the unexplained NAS panic: [01-requirements-and-risks.md](01-requirements-and-risks.md)
+- Requirements and risks: [01-requirements-and-risks.md](01-requirements-and-risks.md)
 - Getting the controller into the guest: [02-synology-controller-passthrough.md](02-synology-controller-passthrough.md)
 - Building the pool and the boot chain: [03-guest-storage-stack.md](03-guest-storage-stack.md)
 - Other approaches that were tried: [06-alternatives-and-lessons.md](06-alternatives-and-lessons.md)
