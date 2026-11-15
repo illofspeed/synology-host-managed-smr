@@ -3,6 +3,23 @@
 Newest first. Changes and validation for the public guide; private host operations remain
 in their owning repositories.
 
+## 2026-11-15 — owner + claude — status: dm-zoned v7 merged, 88SM9705 fix upstream, pool retired, cache copy-back after an unclean stop
+
+Owner: "let's update what is needed".
+Changed (current-state lines only):
+- `patches/upstream/README.md`, `docs/07-prior-art.md`, `docs/09-cache-devices-fixes-results.md`: v7 1/2 + 2/2 merged into
+  linux-dm `dm-7.4` on 2026-11-04 (9bb1d148, dab527d8, patchwork series 1200936). Marco Ziliani's libata-pmp SEMB fix is
+  6b67cdb463b0, merged for 7.4 and in the 7.3/6.18/6.12 stable review queues on 2026-11-13.
+- `docs/02-synology-controller-passthrough.md`: the fix above makes `norst` unnecessary. With it, last drive at 11 s instead of
+  197 s on 7.4-rc1, and about 9 s on the as-built guest's patched 7.2.10.
+- `README.md`: a status note (drives moved off the DX1222 on 2026-10-23; that pool retired 2026-11-14; now a test lab) and a
+  warning that a volume cache comes back all-dirty after an unclean stop.
+- `docs/08-caching.md`: new section 7 with the November writethrough results (crash test with 1,740 MiB: ~90 s copy-back; reset
+  of 2026-11-06 with 240 GiB: 0.6 MiB/s, 4-7 days; compare-and-copy then empty metadata: 23.5 min). The untested item now
+  names write-back mode only.
+Sources: bwro-homelab JOURNAL (2026-11-07 ~10:30, 2026-11-14 ~11:00), `docs/n5-volcache-soak-plan-2026-10-31.md`,
+`docs/n5-storage-vm-guest-steps-2026-10-26.md`. Leak scan: HARD 61 before and after (all pre-existing).
+
 ## 2026-11-02 — claude — status text: libahci in 7.4-rc1, dmzadm merged, Assisted-by gone
 
 Changed: patches/upstream/README.md, docs/07-prior-art.md, docs/09-cache-devices-fixes-results.md (current-state lines only). v7 was posted on 2026-11-03 (23:04 CET); `patches/upstream/dm-zoned-reclaim-v7/` holds the stored copies and the send tooling. Not committed.

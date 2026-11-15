@@ -38,7 +38,8 @@ below; different patch variants must not be treated as the same deployment.
   cost is kernel CPU, not a stream of physical ATA commands.
 - Dated upstream history: libahci was applied to libata for 7.4; dm-zoned
   v4 was applied and then reverted on October 13. v6 is prepared, **not sent**;
-  v7, posted on 2026-11-03 on 7.4-rc1, splits the bugfixes from the polling enhancement. The dmzadm fix is merged (dm-zoned-tools b06b6bbdf3). See [status](../patches/upstream/README.md#status).
+  v7, posted on 2026-11-03 on 7.4-rc1, splits the bugfixes from the polling enhancement; its two bugfixes were merged into
+  linux-dm `dm-7.4` on 2026-11-04 (9bb1d148, dab527d8; Cc stable). The dmzadm fix is merged (dm-zoned-tools b06b6bbdf3). See [status](../patches/upstream/README.md#status).
 - **Never run `dmzadm --repair` on a member whose check reports invalid chunk mappings**: in the lab it
   turned one damaged map block into the loss of every chunk on the member (section 5.1).
 

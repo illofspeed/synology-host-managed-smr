@@ -557,7 +557,9 @@ above it.
     - "dm zoned: fix two idle reclaim problems" (3 patches, dm-devel; first sent
       2026-10-10; v3 was accepted, replaced by v4, then v4 was reverted on 2026-10-13),
       <https://patchwork.kernel.org/series/1183414/>; v5 of 2026-10-13 adds a fourth
-      patch for an idle busy loop present since 2020 (chapter 9, 4.2a).
+      patch for an idle busy loop present since 2020 (chapter 9, 4.2a). v7 (the two
+      bugfixes, split from the polling enhancement) was merged into linux-dm `dm-7.4` on
+      2026-11-04 (9bb1d148, dab527d8; Cc stable), <https://patchwork.kernel.org/series/1200936/>.
     - "dmz: check: do not use the write pointer of conventional zones"
       (dm-zoned-tools; merged as b06b6bbdf3), <https://patchwork.kernel.org/series/1183416/>.
     - Related, not dm-zoned: "ata: libahci: re-enable FBS after error handling on a
@@ -565,6 +567,10 @@ above it.
       with Damien Le Moal's Reviewed-by, in mainline since 7.4-rc1, commit
       <https://git.kernel.org/libata/linux/c/23eab9e8>; needed by this stack on
       the 88SE9235 port multipliers, see [09](09-cache-devices-fixes-results.md).
+    - Not from this repository, tested on its DX1222: "ata: libata-pmp: disable the SEMB port on
+      Marvell 88SM9705" by Marco Ziliani (6b67cdb463b0, merged for 7.4, in the 7.3, 6.18 and 6.12
+      stable review queues on 2026-11-13); it removes the need for `norst`, see
+      [02](02-synology-controller-passthrough.md).
 
   **The two historical D-state incidents remain undiagnosed.** The later
   reproduced idle CPU loop has a patch and partly fits incident 1, but is

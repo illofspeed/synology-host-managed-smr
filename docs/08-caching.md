@@ -38,6 +38,7 @@ explains why that fails). Every number comes from the author's logs of
 4. [A volume cache between the RAID and LUKS](#4-a-volume-cache-between-the-raid-and-luks)
 5. [Synology: make the SSD cache take the cache disks' I/O](#5-synology-make-the-ssd-cache-take-the-cache-disks-io)
 6. [What is still untested](#6-what-is-still-untested)
+7. [After an unclean stop the whole cache is copied back](#7-after-an-unclean-stop-the-whole-cache-is-copied-back)
 
 ## 1. The bottleneck: every write goes through the drive's own buffer
 
@@ -315,12 +316,36 @@ while the guest's cache disks were busy. At normal priority the NAS rebuilt at
 - Removing the volume cache with the `cleaner` policy (section 4.3).
 - Whether DSM runs the Task Scheduler boot-up task at boot (section 5). On the
   reference NAS a boot-up task for another purpose never ran in September 2026.
-- A crash with dirty data in the write-back volume cache. dm-cache persists its
-  metadata, but no power-cut or forced-reset test has been done yet.
+- A crash with the volume cache in write-back mode. The November 2026 crash and
+  reset results in section 7 were taken in writethrough mode.
 - (Done in October: all three members cached, measured in
   [09, section 3](09-cache-devices-fixes-results.md#3-measured-plain-members-vs-cached-members).)
 - (The 7.2.6 idle-drain stall is a dm-zoned bug, fixed by the patch in
   [09, section 4.2](09-cache-devices-fixes-results.md#42-dm-zoned-the-reclaim-worker-stops-polling-same-patch).)
+
+## 7. After an unclean stop the whole cache is copied back
+
+Measured in November 2026 on the same stack, after the drives had moved from the DX1222 to a
+separate Linux host. The volume cache ran in **writethrough** mode there; write-back was not tested.
+
+- dm-cache records a clean shutdown in its metadata. After a crash, a power cut or a host reset
+  that record is missing, and dm-cache treats **every** cached block as dirty, in writethrough
+  mode too. It then copies all of them back to the RAID.
+- With a small cache that is harmless. In a forced-crash test (`echo c > /proc/sysrq-trigger`
+  during writes) with 1,740 MiB cached, the copy-back took about 90 s and every file verified.
+- With a full cache it is not. After a host reset on 2026-11-06, all 491,519 cache blocks
+  (240 GiB) came back dirty. The copy-back ran at about 1.2 blocks/s (0.6 MiB/s), because
+  dm-zoned's random zones were used up and each block waited for zone reclaim. That is 4 to 7
+  days, and until it ends, writes to those blocks stay in the cache only.
+- What worked instead, and is safe in both modes because the cache's copy wins: pause the
+  copy-back with `dmsetup message hc680cache 0 migration_threshold 0`; with the file system
+  unmounted, compare every cached block with the RAID's copy and write the cache's version of
+  each block that differs to the RAID (2,073 of 491,519 did); then start the cache with empty
+  metadata. Run automatically at boot, this brought a test reset back online after 23.5 minutes,
+  with no block different afterwards. The author's tool for it is not part of this guide.
+- Until you have something like that, keep the volume cache small, or stop the pool cleanly
+  before anything that can reset the host (a UPS-triggered shutdown, kernel tests, firmware
+  updates).
 
 ## Other pages
 

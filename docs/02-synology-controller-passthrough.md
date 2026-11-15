@@ -420,6 +420,14 @@ lsblk -d -o NAME,SIZE,MODEL,ZONED
 cat /sys/block/sdb/queue/nr_zones     # 100584 on an HC680
 ```
 
+> **Fixed upstream (as of 2026-11-15).** The phantom-port delay below is fixed by "ata: libata-pmp:
+> disable the SEMB port on Marvell 88SM9705" (6b67cdb463b0, merged for Linux 7.4; in the 7.3, 6.18 and
+> 6.12 stable review queues on 2026-11-13; 6.12 is Debian 13's kernel series). With a kernel that has it,
+> each port multiplier logs one `ataN.05: failed to resume link (SControl 0)` and port `.05` is then left
+> alone. On this DX1222 the last drive attached after 11 s instead of 197 s (7.4-rc1, one boot each), and
+> the as-built guest, on 7.2.10 with the patch applied, now finds its last drive after about 9 s. The
+> `norst` workaround below is then not needed. On older kernels the rest of this section still applies.
+
 **The drives appear late.** After each attach, the author measured between about 60 and 170
 seconds before the drives showed up in the guest. During that time `dmesg` fills with
 messages about port `.05` of each port multiplier, such as `failed to resume link` and
@@ -436,8 +444,8 @@ The guest's storage stack must wait for the drives. In the as-built guest, the d
 assembly waits up to 600 s per drive, and the fstab line has a long `x-systemd.device-timeout`.
 See [03](03-guest-storage-stack.md).
 
-**`libata.force=...:norst` (optional, guest kernel command line).** The as-built guest boots
-with:
+**`libata.force=...:norst` (optional, guest kernel command line; only for kernels without the fix
+above).** Before the fix, the as-built guest booted with:
 
 ```text
 libata.force=7.05:norst,8.05:norst,9.05:norst,10.05:norst

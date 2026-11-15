@@ -12,6 +12,13 @@ Backup rsync target and an NFS remote folder. It is an as-built report of one
 system with the scripts, units, configs and monitoring it uses, the
 measurements taken on it, and the failures found on the way.
 
+> [!NOTE]
+> **Status (as of 2026-11-15): the author no longer runs this pool on the Synology.** On 2026-10-23
+> the three drives moved from the DX1222 to a separate Linux host running the same stack, volume
+> cache included; that pool was retired on 2026-11-14, and the drives now serve as a test lab for
+> zoned file systems. This guide stays as the as-built record of the Synology setup. Upstream
+> fixes that came out of it: [patches/upstream](patches/upstream/README.md).
+
 > [!IMPORTANT]
 > **Tested hardware: exactly one setup.**
 >
@@ -175,7 +182,10 @@ at the default threshold is untested. A member being rebuilt adds no redundancy 
 cache device during the rebuild only means starting that rebuild again; the detach afterwards keeps md degraded for
 a few minutes.
 A dm-cache volume cache on top of the plain RAID is fine to keep. In write-back mode it holds data that has
-not reached the drives yet, so put it on a device that is itself redundant. The all-members-cached runs
+not reached the drives yet, so put it on a device that is itself redundant. **After an unclean stop it comes
+back with every cached block marked dirty, even in writethrough mode, and copies them all back to the RAID;
+on dm-zoned members that took days in November 2026**
+([08, section 7](docs/08-caching.md#7-after-an-unclean-stop-the-whole-cache-is-copied-back)). The all-members-cached runs
 below were an experiment.
 
 **Cache devices without a rebuild, and an all-members-cached experiment (October 2026).**
