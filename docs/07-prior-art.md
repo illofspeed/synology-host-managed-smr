@@ -984,4 +984,5 @@ parity redundancy across host-managed drives, dm-zoned under md remains the only
 [05 — Operations, monitoring, performance](05-operations-monitoring-performance.md) ·
 [06 — Alternatives and lessons](06-alternatives-and-lessons.md) ·
 [08 — Caching](08-caching.md) ·
-[09 — Cache devices without a rebuild, fixes, results](09-cache-devices-fixes-results.md)
+[09 — Cache devices without a rebuild, fixes, results](09-cache-devices-fixes-results.md) ·
+[10 — The same stack on a plain Linux box](10-plain-linux-host.md)

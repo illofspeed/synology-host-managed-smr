@@ -5,8 +5,9 @@ they help, what they cost, and how they were measured. Both use **regular block
 devices**: on the reference system, virtual disks of the NAS, which sit behind
 DSM's own NVMe SSD cache. Nothing here puts a cache *on* the zoned drives
 ([06, section 5](06-alternatives-and-lessons.md#5-zfs-lvm-md-and-caches-directly-on-host-managed-drives)
-explains why that fails). Every number comes from the author's logs of
-2026-09-28 and 09-29 on one machine; each test ran once.
+explains why that fails). The numbers in sections 1 to 5 come from the author's logs of
+2026-09-28 and 09-29 on one machine; section 7 was measured in November 2026 on another host.
+Each test ran once.
 
 > [!WARNING]
 > **Both layers make the pool depend on the cache device.** A dm-zoned cache
@@ -341,8 +342,8 @@ was tested later (section 7.1).
 - What worked instead, and is safe in both modes because the cache's copy wins: pause the
   copy-back with `dmsetup message hc680cache 0 migration_threshold 0`; with the file system
   unmounted, compare every cached block with the RAID's copy and write the cache's version of
-  each block that differs to the RAID (2,073 of 491,519 did); then start the cache with empty
-  metadata. Run automatically at boot, this brought a test reset back online after 23.5 minutes,
+  each block that differs to the RAID (2,073 of the 491,509 mapped blocks did); then mark every
+  mapping clean in the cache's metadata, so the cache stays warm. Run automatically at boot, this brought a test reset back online after 23.5 minutes,
   with no block different afterwards. The author's tool for it is not part of this guide.
 - Until you have something like that, keep the volume cache small, or stop the pool cleanly
   before anything that can reset the host (a UPS-triggered shutdown, kernel tests, firmware
@@ -400,4 +401,5 @@ metadata blocks on the restored metadata.
 [05 — Operations, monitoring, performance](05-operations-monitoring-performance.md) ·
 [06 — Alternatives and lessons](06-alternatives-and-lessons.md) ·
 [07 — Prior art](07-prior-art.md) ·
-[09 — Cache devices without a rebuild, fixes, results](09-cache-devices-fixes-results.md)
+[09 — Cache devices without a rebuild, fixes, results](09-cache-devices-fixes-results.md) ·
+[10 — The same stack on a plain Linux box](10-plain-linux-host.md)

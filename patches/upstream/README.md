@@ -16,10 +16,18 @@ are historical artifacts, not current send instructions. As of 2026-11-02,
 libahci v4 is in mainline 7.4-rc1 (23eab9e87749) and the dmzadm fix is merged in
 dm-zoned-tools (b06b6bbdf3, applied by Damien Le Moal on 2026-10-19).
 
-**dm-zoned, as of 2026-11-15:** v7 1/2 and 2/2 (the two bugfixes, with Fixes and Cc: stable) were
-merged by Mikulas Patocka into linux-dm `dm-7.4` on 2026-11-04 (9bb1d148, dab527d8; Reviewed-by Damien
-Le Moal and Hannes Reinecke; [patchwork series 1200936](https://patchwork.kernel.org/series/1200936/)).
-The polling enhancement is tested on 7.4-rc1 on top of them and follows for 7.5. Sending requires
+**dm-zoned, as of 2026-11-22:** v7 1/2 and 2/2 (the two bugfixes, with Fixes and Cc: stable) were
+merged by Mikulas Patocka into linux-dm `dm-7.4` on 2026-11-04 (9bb1d14877f4, dab527d83462; Reviewed-by
+Damien Le Moal and Hannes Reinecke; [patchwork series 1200936](https://patchwork.kernel.org/series/1200936/))
+and pulled into mainline on 2026-11-15 with "device mapper fixes for 7.4" (merge 87aecd24f58e), so they
+are in the 7.4 release candidates after that date. No stable backport of them had been announced by
+2026-11-22. The polling enhancement is tested on 7.4-rc1 on top of them and follows for 7.5.
+
+**ATA fixes in stable, as of 2026-11-22:** the libahci FBS fix (mainline 23eab9e87749) was added to the
+stable queues for 7.3, 6.18, 6.12, 6.6, 6.1, 5.15 and 5.10 on 2026-11-17 and was in their review rounds
+on 2026-11-18. The 88SM9705 fix (mainline 6b67cdb463b0, by Marco Ziliani) was in the review rounds for
+7.3, 6.18 and 6.12 on 2026-11-13 and for 6.6, 6.1, 5.15 and 5.10 on 2026-11-18. A review round is not a
+release: check the changelog of the stable version you run. Sending requires
 maintainer-tree and unanswered-reply checks, a SHA-256 review stamp, an evidence file, an all-copies check,
 24-hour pacing and a single owning session; the v7 send script (`dm-zoned-reclaim-v7/`) implements these
 gates, the older SHA-only prepare scripts do not. The owner sends mail; publishing this guide does not

@@ -14,14 +14,16 @@ measurements taken on it, and the failures found on the way.
 
 > [!NOTE]
 > **Status (as of 2026-11-15): this setup is no longer in service.** The guide stays as its
-> as-built record. Upstream fixes that came out of it: the dm-zoned fixes merged for Linux 7.4,
-> the libahci FBS fix in 7.4-rc1, and the 88SM9705 port multiplier fix queued for stable
+> as-built record. Upstream fixes that came out of it: the dm-zoned fixes are in mainline for Linux 7.4
+> (pulled 2026-11-15), the libahci FBS fix is in 7.4-rc1 and on its way into the stable series back
+> to 5.10, and the 88SM9705 port multiplier fix is in the same stable review rounds
 > ([patches/upstream](patches/upstream/README.md)).
 > Added 2026-11-22: hard-reset drills with a full volume cache, on the same drives in a lab
 > ([08, section 7.1](docs/08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22)).
 
 > [!IMPORTANT]
-> **Tested hardware: exactly one setup.**
+> **Tested hardware: exactly one Synology setup.** (The same drives later ran in a plain Linux box;
+> that is recorded separately in [10](docs/10-plain-linux-host.md) and is not covered by pages 01–07.)
 >
 > - **NAS:** Synology **DS3622xs+** (Intel Xeon D-1531, DSM 7.4, Linux 4.4.302)
 > - **Expansion unit:** Synology **DX1222**, holding only the zoned drives
@@ -187,8 +189,9 @@ below were an experiment.
   each byte about once instead of almost three times.
 - Three patch files fix dm-zoned reclaim, `dmzadm --check` and libahci FBS problems;
   a separate drill showed how `dmzadm --repair` can destroy a damaged member.
-  [Submission history](patches/upstream/README.md#status): libahci was applied to the
-  libata tree for 7.4; dm-zoned v4 was applied and then reverted on 2026-10-13.
+  [Submission history](patches/upstream/README.md#status): the libahci fix is in 7.4-rc1; the two
+  dm-zoned bugfixes (v7) were pulled into mainline for 7.4 on 2026-11-15, after v4 had been applied and
+  reverted on 2026-10-13.
   An additional dm-zoned fix, originally patch 4 of v5, stops an idle busy loop.
   **Replace and activate any module lacking that idle-loop fix, including copies
   of `patches/dm-zoned-reclaim.patch` obtained before commit e22a5a9 (2026-10-15, 18:37 UTC).** A rebuild alone does not replace a loaded module
@@ -293,6 +296,9 @@ Read in this order:
 9. [09 — Cache devices without a rebuild, fixes, results](docs/09-cache-devices-fixes-results.md)
    (optional): attach/detach tools, plain vs cached benchmarks, three patches, the
    `dmzadm --repair` trap, `mdadm --replace`, crash test.
+10. [10 — The same stack on a plain Linux box](docs/10-plain-linux-host.md) (separate hardware):
+    the three drives in a Minisforum N5 Air without any Synology, what that box needed, what was
+    measured there, and its problems.
 
 ## Repository layout
 
@@ -325,7 +331,7 @@ Read in this order:
 ├── patches/                               kernel 7.2 / dm-zoned-tools 2.2.2 out-of-tree copies (09, section 4)
 │   ├── dm-zoned-reclaim.patch             no random→random loop, reclaim worker keeps polling, no idle busy loop (since 2026-10-15, e22a5a9)
 │   ├── dmzadm-check-conv-zones.patch      no segfault checking two-device sets
-│   ├── libahci-fbs-reenable.patch         FBS back on after port-multiplier error handling (queued for Linux 7.4 as 23eab9e8; verify inclusion in the running kernel; this copy keeps one extra info print)
+│   ├── libahci-fbs-reenable.patch         FBS back on after port-multiplier error handling (in Linux 7.4-rc1 as 23eab9e8; verify inclusion in the running kernel; this copy keeps one extra info print)
 │   └── upstream/                          as sent to the lists (v1–v5), status table, prepare and reply scripts
 ├── systemd/                               the late boot chain in the guest, plus the kick timer
 │   ├── zonedpool-dmzassemble.service

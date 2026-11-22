@@ -1299,4 +1299,5 @@ before were gone, so both still held the old UUIDs, and one reclaim worker was s
 [06 - Alternatives and lessons](06-alternatives-and-lessons.md) ·
 [07 - Prior art](07-prior-art.md) ·
 [08 - Caching](08-caching.md) ·
-[09 — Cache devices without a rebuild, fixes, results](09-cache-devices-fixes-results.md)
+[09 — Cache devices without a rebuild, fixes, results](09-cache-devices-fixes-results.md) ·
+[10 — The same stack on a plain Linux box](10-plain-linux-host.md)
