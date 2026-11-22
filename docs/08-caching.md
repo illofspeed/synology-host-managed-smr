@@ -316,8 +316,8 @@ while the guest's cache disks were busy. At normal priority the NAS rebuilt at
 - Removing the volume cache with the `cleaner` policy (section 4.3).
 - Whether DSM runs the Task Scheduler boot-up task at boot (section 5). On the
   reference NAS a boot-up task for another purpose never ran in September 2026.
-- A crash with the volume cache in write-back mode. The November 2026 crash and
-  reset results in section 7 were taken in writethrough mode.
+- (Done on 2026-11-22: a reset with the volume cache in write-back mode, see
+  [section 7.1](#71-reset-drills-with-a-full-cache-2026-11-22).)
 - (Done in October: all three members cached, measured in
   [09, section 3](09-cache-devices-fixes-results.md#3-measured-plain-members-vs-cached-members).)
 - (The 7.2.6 idle-drain stall is a dm-zoned bug, fixed by the patch in
@@ -326,7 +326,8 @@ while the guest's cache disks were busy. At normal priority the NAS rebuilt at
 ## 7. After an unclean stop the whole cache is copied back
 
 Measured in November 2026 on the same stack, after the drives had moved from the DX1222 to a
-separate Linux host. The volume cache ran in **writethrough** mode there; write-back was not tested.
+separate Linux host. The volume cache ran in **writethrough** mode there; a write-back reset
+was tested later (section 7.1).
 
 - dm-cache records a clean shutdown in its metadata. After a crash, a power cut or a host reset
   that record is missing, and dm-cache treats **every** cached block as dirty, in writethrough
@@ -346,6 +347,49 @@ separate Linux host. The volume cache ran in **writethrough** mode there; write-
 - Until you have something like that, keep the volume cache small, or stop the pool cleanly
   before anything that can reset the host (a UPS-triggered shutdown, kernel tests, firmware
   updates).
+
+### 7.1 Reset drills with a full cache (2026-11-22)
+
+Two more forced resets (`echo b > /proc/sysrq-trigger` in the guest, a writer running), on three
+HC680 in RAID5 with a full 240 GiB volume cache on an SSD mirror, and the compare-and-copy step
+running automatically at boot (the tool described at the end of section 7). The pool held a
+302 GiB base set of checksummed test files, plus the sets written by earlier drills (314 GiB before
+the write-back drill). The test writer adds a file to its list only after `fsync` returned.
+
+| | Writethrough | Write-back |
+|---|---|---|
+| Cached blocks (512 KiB each) at the reset | 491,509 | 491,502 |
+| Dirty blocks (dm-cache's count, 2 s before the reset) | 0 | 486 (243 MiB) |
+| Blocks that differed in the compare | 0 | 487 |
+| Copy of the differing blocks to the RAID | none | 17 s |
+| Compare passes over all mapped blocks (about 10 min each) | 1 | 2 |
+| Reset to pool mounted again, nobody touching it (upper bound: a poller on another host saw it within 5 to 15 s) | 11 min 37 s | 22 min 18 s |
+| Files verified by sha256 afterwards | 22,121, 0 bad | 23,126, 0 bad |
+
+- The files checked include the roughly 1,000 written in the two minutes before each reset.
+- In write-back mode the compare found the blocks that existed only in the cache, one more than
+  dm-cache's own dirty count taken two seconds earlier. They were written to the RAID before the
+  file system was mounted. The second pass confirms that no mapped block differs after the copy.
+- The sha256 check reads through the cache, so with a full cache it mostly reads the SSD copy; the
+  RAID's copy is covered by the compare. LUKS was unlocked at boot from a key file on the system disk.
+- The cache stayed warm in both cases: the mappings are kept and marked clean (offline, with
+  `cache_dump`, an edit of the dump and `cache_restore`), not thrown away.
+- One run each, one pool, one kernel (7.2.10). A guest reset keeps the host and the drives
+  powered. A real power cut, which also takes what sits in the SSDs' and the HC680s' volatile write
+  caches, is a different failure and was not tested.
+
+**A trap if you script this yourself.** The first attempt at the writethrough drill, on
+2026-11-15, failed: the compare step could not read the cache's metadata, and the pool stayed
+offline (no data was lost; it was recovered a week later with the fixed tool, 0 blocks different).
+The cause: dm-cache writes its policy hints only when the cache device is suspended (a clean
+removal suspends it too). A cache that has never been suspended or cleanly stopped since its
+metadata was created has no hint tree, and `cache_dump` from
+thin-provisioning-tools 1.1.0 then prints every mapping and fails inside `<hints>` with
+"not a btree node", while `cache_check` passes. Either suspend and resume the cache once after
+creating it, or accept a dump that is complete up to `</mappings>` when the metadata's hint root
+is zero. When restoring such a dump with `cache_restore`, give the superblock a policy name and
+hint width (`policy="smq" hint_width="4"`): with both empty, `cache_check` reported leaked
+metadata blocks on the restored metadata.
 
 ## Other pages
 

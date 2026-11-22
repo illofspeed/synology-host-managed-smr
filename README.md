@@ -17,6 +17,8 @@ measurements taken on it, and the failures found on the way.
 > as-built record. Upstream fixes that came out of it: the dm-zoned fixes merged for Linux 7.4,
 > the libahci FBS fix in 7.4-rc1, and the 88SM9705 port multiplier fix queued for stable
 > ([patches/upstream](patches/upstream/README.md)).
+> Added 2026-11-22: hard-reset drills with a full volume cache, on the same drives in a lab
+> ([08, section 7.1](docs/08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22)).
 
 > [!IMPORTANT]
 > **Tested hardware: exactly one setup.**
@@ -171,7 +173,9 @@ A dm-cache volume cache on top of the plain RAID is fine to keep. In write-back 
 not reached the drives yet, so put it on a device that is itself redundant. **After an unclean stop it comes
 back with every cached block marked dirty, even in writethrough mode, and copies them all back to the RAID;
 on dm-zoned members that took days in November 2026**
-([08, section 7](docs/08-caching.md#7-after-an-unclean-stop-the-whole-cache-is-copied-back)). The all-members-cached runs
+([08, section 7](docs/08-caching.md#7-after-an-unclean-stop-the-whole-cache-is-copied-back)). Comparing the cache with
+the RAID at boot instead brought a full cache back in 12 minutes (writethrough) and 22 minutes (write-back) in two
+reset drills ([08, section 7.1](docs/08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22)). The all-members-cached runs
 below were an experiment.
 
 **Cache devices without a rebuild, and an all-members-cached experiment (October 2026).**
