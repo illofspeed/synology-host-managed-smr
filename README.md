@@ -174,10 +174,12 @@ a few minutes.
 A dm-cache volume cache on top of the plain RAID is fine to keep. In write-back mode it holds data that has
 not reached the drives yet, so put it on a device that is itself redundant. **After an unclean stop it comes
 back with every cached block marked dirty, even in writethrough mode, and copies them all back to the RAID;
-on dm-zoned members that took days in November 2026**
+on dm-zoned members that ran at about 0.6 MiB/s in November 2026, which means 4 to 7 days for a full
+240 GiB cache (it was stopped and recovered another way)**
 ([08, section 7](docs/08-caching.md#7-after-an-unclean-stop-the-whole-cache-is-copied-back)). Comparing the cache with
 the RAID at boot instead brought a full cache back in 12 minutes (writethrough) and 22 minutes (write-back) in two
-reset drills ([08, section 7.1](docs/08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22)). The all-members-cached runs
+guest-reset drills, one run each; the automation for that step is not published here, and stock dm-cache or
+the scripts in this guide will not give those times ([08, section 7.1](docs/08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22)). The all-members-cached runs
 below were an experiment.
 
 **Cache devices without a rebuild, and an all-members-cached experiment (October 2026).**
@@ -244,7 +246,8 @@ below were an experiment.
    temperatures remain, and the monitoring alerts on those
    ([01, 7.5](docs/01-requirements-and-risks.md#75-dsm-loses-the-expansion-unit-fans-included)).
 8. **A member rebuild takes about 10 days** without a cache device, with no redundancy
-   meanwhile. The array has no write-intent bitmap (mdadm skips it with `--run`), and
+   meanwhile. The original September array had no write-intent bitmap (mdadm skips it with `--run`; the later
+   cache-conversion tests used an internal bitmap), and
    `mdadm-last-resort` can start it without a slow member at boot. Either turns a short
    hiccup into a full rebuild; both are covered in
    [03, Step 5](docs/03-guest-storage-stack.md#step-5---create-the-raid5)
@@ -306,7 +309,7 @@ Read in this order:
 .
 ├── README.md
 ├── LICENSE                                GNU GPL v3
-├── docs/                                  01-09, see "Start here"
+├── docs/                                  01-10, see "Start here"
 ├── scripts/
 │   ├── nas/                               runs on DSM, as root
 │   │   ├── synology-zoned-attach.sh       watcher: model census, vfio-pci bind, live attach;
@@ -332,7 +335,7 @@ Read in this order:
 │   ├── dm-zoned-reclaim.patch             no random→random loop, reclaim worker keeps polling, no idle busy loop (since 2026-10-15, e22a5a9)
 │   ├── dmzadm-check-conv-zones.patch      no segfault checking two-device sets
 │   ├── libahci-fbs-reenable.patch         FBS back on after port-multiplier error handling (in Linux 7.4-rc1 as 23eab9e8; verify inclusion in the running kernel; this copy keeps one extra info print)
-│   └── upstream/                          as sent to the lists (v1–v5), status table, prepare and reply scripts
+│   └── upstream/                          submissions through v7 (v6 unsent), status table, prepare and reply scripts
 ├── systemd/                               the late boot chain in the guest, plus the kick timer
 │   ├── zonedpool-dmzassemble.service
 │   ├── zonedpool-mdassemble.service

@@ -27,7 +27,7 @@ not tried is marked as such.
 | Block caches (dm-cache, dm-writecache, bcache) on the drives | Yes, in a lab | Refused, or accepted and then broken | [Section 5](#5-zfs-lvm-md-and-caches-directly-on-host-managed-drives). Caches that work: dm-zoned's own cache device and dm-cache above the RAID, [08](08-caching.md) |
 | Another OS on the Synology hardware | Researched, not tried | Not viable | No mainline Linux driver for the 88SE1475 that runs the internal bays ([section 6](#6-another-os-on-the-synology-hardware-not-viable)) |
 | Passing disks, not the controller | No | Not tried: `scsi-block` is unavailable because DSM creates no block device on the DX1222/AHCI path; `scsi-generic` via `/dev/sgX` is unverified on DSM/VMM | Whole-controller passthrough is the validated method ([section 7](#7-passing-drives-instead-of-the-controller)) |
-| **dm-zoned → md RAID5 → LUKS2 → XFS in an OpenMediaVault guest** | **In use** | | [03](03-guest-storage-stack.md), [04](04-openmediavault-and-synology-integration.md) |
+| **dm-zoned → md RAID5 → LUKS2 → XFS in an OpenMediaVault guest** | **The tested Synology setup; retired in November 2026** | | [03](03-guest-storage-stack.md), [04](04-openmediavault-and-synology-integration.md) |
 
 ## 2. Timeline
 

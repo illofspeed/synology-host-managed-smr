@@ -314,7 +314,8 @@ while the guest's cache disks were busy. At normal priority the NAS rebuilt at
 
 - Moving a dm-zoned cache device to another device without the tools in 09
   (a byte-exact copy while the pool is stopped should work).
-- Removing the volume cache with the `cleaner` policy (section 4.3).
+- Removing the volume cache with the `cleaner` policy on the real pool (section 4.3; the procedure
+  passed a QEMU rehearsal on 2026-10-13).
 - Whether DSM runs the Task Scheduler boot-up task at boot (section 5). On the
   reference NAS a boot-up task for another purpose never ran in September 2026.
 - (Done on 2026-11-22: a reset with the volume cache in write-back mode, see

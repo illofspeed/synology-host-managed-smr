@@ -82,9 +82,10 @@ Each HC680 should report `24.6T`, `host-managed`, `nr_zones=100584` (1,006 conve
 plus 99,578 sequential-write-required zones) and `max_open=128`. Write down the three by-id
 names. You need them in steps 3 and 4.
 
-The drives appear about 2 to 3 minutes after the controller is attached. During that time,
-`dmesg` shows `failed to IDENTIFY` lines for port `.05` of each port multiplier. These come
-from a phantom port and are harmless. See
+On kernels without the 88SM9705 SEMB-port fix the drives appear about 2 to 3 minutes after the
+controller is attached. During that time, `dmesg` shows `failed to IDENTIFY` lines for port `.05`
+of each port multiplier. These come from a phantom port and are harmless. With the fix the last
+drive appeared after about 10 seconds. See
 [02-synology-controller-passthrough.md](02-synology-controller-passthrough.md).
 
 ---
@@ -253,7 +254,7 @@ Then run `update-grub`.
 > build sorted above the intended kernel. With a pinned id, the kernel only changes when you
 > change the pin.
 
-The as-built guest also has `libata.force=7.05:norst,8.05:norst,9.05:norst,10.05:norst` in
+Before the 88SM9705 SEMB-port fix the as-built guest also had `libata.force=7.05:norst,8.05:norst,9.05:norst,10.05:norst` in
 `GRUB_CMDLINE_LINUX_DEFAULT` to cut down the phantom-port probing. The ata port numbers
 depend on your guest. See
 [02-synology-controller-passthrough.md](02-synology-controller-passthrough.md) before you
@@ -449,7 +450,7 @@ UUID so that existing references stayed valid. Leave that out on a first build.
 > guest) asks *"To optimize recovery speed, it is recommended to enable write-intent bitmap,
 > do you want to enable it now?"*, but **only without `--run`**. With `--run`, as in the
 > command above, it skips the question and creates none (`mdadm.c`, create mode:
-> `c.runstop != 1 && ask(...)`, otherwise `BitmapNone`). The reference array has none
+> `c.runstop != 1 && ask(...)`, otherwise `BitmapNone`). The original September array had none; the later cache-conversion tests used an internal bitmap
 > (`mdadm --detail` shows no "Intent Bitmap").
 > Without a bitmap, a member that drops out even briefly (a pulled cable, a slow drive at
 > boot) cannot be re-added with a quick catch-up resync. It needs a **full rebuild**, which

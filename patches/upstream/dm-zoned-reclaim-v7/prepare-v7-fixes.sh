@@ -1,6 +1,6 @@
 #!/bin/bash
 # dm-zoned v7 fix series ([PATCH v7 0/2]): prepare it with the CURRENT git identity, run the send gates and,
-# with the argument "send", mail it. Run by the human submitter on home-pc WSL `ai`. This script adds the
+# with the argument "send", mail it. Run locally by the human submitter. This script adds the
 # submitter's Signed-off-by because the submitter runs it; an AI must never run it for real, and the stored
 # patches carry no Signed-off-by (Documentation/process/coding-assistants.rst).
 #

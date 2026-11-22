@@ -529,13 +529,16 @@ above it.
   raw-block applications. RAID is not discussed.
 - **dm-zoned-tools (`dmzadm`)** —
   <https://github.com/westerndigitalcorporation/dm-zoned-tools>, created
-  2016-11-30, last push 2024-05-30. The `dmzadm --format` used in
+  2016-11-30. The September 2026 survey found its last push dated 2024-05-30; the `dmzadm --check` fix
+  from this guide was merged there on 2026-10-19 (b06b6bbdf3). The `dmzadm --format` used in
   [03](03-guest-storage-stack.md). Debian packages it as `dm-zoned-tools`.
 - **SNIA SDC: "High-performance SMR drives with dm-zoned Caching" (Hannes
   Reinecke)** — <https://www.snia.org/educational-library/high-performance-smr-drives-dm-zoned-caching-2020>,
   2020-09-23. Multi-device dm-zoned with a fast cache device to saturate SMR
-  drives. This repository ran that way until October 2026; since 2026-10-08 every
-  member has a cache device ([08](08-caching.md), [09](09-cache-devices-fixes-results.md)).
+  drives. An experiment begun here on 2026-10-08 gave every member a cache device
+  ([08](08-caching.md), [09](09-cache-devices-fixes-results.md)). The layout this guide recommends keeps the
+  members plain, attaches a cache device to a member only while it is rebuilt, and optionally keeps a
+  separate dm-cache volume cache.
 - **Upstream status of dm-zoned, 2024–2026.** Recent changes are mostly
   cleanups. Related items:
   - "dm: Fix dm-zoned-reclaim zone write pointer alignment" (Damien Le Moal),
@@ -545,9 +548,9 @@ above it.
     <https://ratatoskr.run/linux-block/2026/05/9003225/t>, 2026-05-13.
   - A double free in `dmz_load_sb()` on the multi-device error path (reported
     by Dan Carpenter), <https://ratatoskr.run/dm-devel/2026/05/17064904/t>,
-    2026-05-30; no fix visible in mainline on 2026-09-26. This repository now uses
-    two-device mappers (cache device + drive), so the multi-device load path
-    applies; the bug is on its error path and has not been hit here. The reclaim
+    2026-05-30; no fix visible in mainline on 2026-09-26. The October experiment used
+    two-device mappers (cache device + drive), and so does a temporary rebuild cache, so the multi-device
+    load path applies; the bug is on its error path and has not been hit here. The reclaim
     series cover letter lists it as related but not addressed.
   - A 2018 lockdep fix for a reclaim deadlock class with XFS on top (Bart Van
     Assche), <https://dm-devel.redhat.narkive.com/Vr08IKsb/patch-v2-dm-zoned-avoid-triggering-reclaim-from-inside-dmz-map>,
@@ -728,13 +731,15 @@ What this repository does **not** add:
   components; the repository carries three patch files covering several fixes
   ([09, section 4](09-cache-devices-fixes-results.md#4-bugs-found-and-the-patches)):
   two kernel patches (libahci, in mainline since 7.4-rc1;
-  dm-zoned, v4 applied then reverted pending a bugfix/enhancement split)
+  dm-zoned, whose two v7 bug fixes were pulled into mainline for 7.4 on 2026-11-15; the polling
+  enhancement is separate)
   and one dmzadm fix (merged in dm-zoned-tools).
 - Evidence that the design is safe in general. It goes against the published
   advice in [section 3](#3-published-advice-against-this-design), and it has
   run for days on one system.
-- Evidence for any hardware other than a DS3622xs+ with a DX1222 and three
-  HC680s.
+- Evidence for any Synology hardware other than a DS3622xs+ with a DX1222. The same three HC680s
+  were later run in a Minisforum N5 Air ([10](10-plain-linux-host.md)); that does not validate
+  another Synology model.
 
 <details markdown="1">
 <summary>Searches run on 2026-09-26</summary>
@@ -957,8 +962,9 @@ have public fixes from this guide (chapter 9, `patches/upstream/README.md`): the
 was applied to the libata tree for Linux 7.4 on 2026-10-12 and re-applied on 2026-10-15
 with Damien Le Moal's Reviewed-by (commit 23eab9e8).
 The dm-zoned v4 series was applied and then reverted on October 13; v5 was sent
-and v6 prepared but not sent. The next submission must split bugfixes from
-enhancements. The `dmzadm --check` fix has since been merged (b06b6bbdf3).
+and v6 prepared but not sent. v7 split bugfixes from enhancements: its two bug fixes were merged
+into linux-dm on 2026-11-04 and pulled into mainline on 2026-11-15; the polling enhancement follows
+separately for 7.5. The `dmzadm --check` fix has since been merged (b06b6bbdf3).
 
 Known in part: the write-twice mechanism of dm-zoned (Reinecke, SDC 2020), md RAID5's 4 KiB discard
 granularity (linux-raid, 2019), DSM's `skip_seq_thresh_kb` (007revad's Synology_enable_sequential_IO), the

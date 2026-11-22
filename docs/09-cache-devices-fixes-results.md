@@ -292,7 +292,7 @@ Tested on a real hot-plug on 2026-10-10: a drive inserted into a free bay of a m
 the maintainer-tree version has no extra log line. On a kernel verified to include commit 23eab9e8,
 look only for "FBS is enabled" after the hard reset; a version number alone does not prove inclusion.
 
-**Queued:** applied to the libata tree for Linux 7.4 on 2026-10-12 and re-applied on 2026-10-15 with Damien
+**Merged (in mainline since 7.4-rc1; stable backports in review as of 2026-11-22):** applied to the libata tree for Linux 7.4 on 2026-10-12 and re-applied on 2026-10-15 with Damien
 Le Moal's Reviewed-by as commit [23eab9e8](https://git.kernel.org/libata/linux/c/23eab9e8) (v4, after review;
 code unchanged). The merged code differs from
 `patches/libahci-fbs-reenable.patch` only in that the `re-enabling FBS after error handling` line was dropped at

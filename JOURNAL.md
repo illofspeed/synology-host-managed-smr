@@ -31,8 +31,7 @@ Changed (current-state lines only):
 - `docs/08-caching.md`: new section 7 with the November writethrough results (crash test with 1,740 MiB: ~90 s copy-back; reset
   of 2026-11-06 with 240 GiB: 0.6 MiB/s, 4-7 days; compare-and-copy then empty metadata: 23.5 min). The untested item now
   names write-back mode only.
-Sources: bwro-homelab JOURNAL (2026-11-07 ~10:30, 2026-11-14 ~11:00), `docs/n5-volcache-soak-plan-2026-10-31.md`,
-`docs/n5-storage-vm-guest-steps-2026-10-26.md`. Leak scan: HARD 61 before and after (all pre-existing).
+Sources: private lab records of 2026-11-07 and 2026-11-14. Leak scan: HARD 61 before and after (all pre-existing).
 
 ## 2026-11-02 — claude — status text: libahci in 7.4-rc1, dmzadm merged, Assisted-by gone
 

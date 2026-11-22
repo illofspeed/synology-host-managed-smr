@@ -472,7 +472,7 @@ member's write buffer on the drive itself, that ran at 26-30 MB/s once the buffe
 array. A cache device for the new member, formatted together with it, brought the same
 rebuild to 2-3 days. See [08, sections 2-3](08-caching.md#2-what-a-member-rebuild-costs-without-a-cache).
 Two things can trigger a full rebuild without any drive failing:
-- a member that drops out briefly, because the array has no write-intent bitmap;
+- a member that drops out briefly, when the array has no write-intent bitmap;
 - `mdadm-last-resort` starting the array without a slow member at boot.
 
 Both are in [03, Step 5](03-guest-storage-stack.md#step-5---create-the-raid5).

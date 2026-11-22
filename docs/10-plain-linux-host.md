@@ -126,7 +126,7 @@ The 3.68 counts the writes of all three drives for that sequential run. RAID5 pa
 1.5 of it, and dm-zoned writes data to the conventional zones first and copies it to sequential
 zones later; the rest was not measured separately. The workload matters a great deal: one
 incremental-backup run wrote 3.2 GiB into the stack and caused 191.8 GiB of drive writes, about
-61 times.
+60 times.
 
 ## 5. Problems
 
