@@ -20,6 +20,9 @@ measurements taken on it, and the failures found on the way.
 > ([patches/upstream](patches/upstream/README.md)).
 > Added 2026-11-22: hard-reset drills with a full volume cache, on the same drives in a lab
 > ([08, section 7.1](docs/08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22)).
+> Added 2026-12-01: a member rebuild measured on the plain Linux box (about 9.5 days projected without a cache device,
+> 40.7 hours with one), a known issue with an md RAID1 under a dm-zoned cache device, and three reset drills with a
+> small cache ([10, section 7](docs/10-plain-linux-host.md#7-update-2026-12-01-member-rebuild-a-raid1-limit-and-a-drill-with-a-small-cache)).
 
 > [!IMPORTANT]
 > **Tested hardware: exactly one Synology setup.** (The same drives later ran in a plain Linux box;
@@ -168,7 +171,10 @@ Run the members plain and give a member a cache device only while it is being re
 drive with one ([08, 3.3](docs/08-caching.md#33-how-to-set-it-up)) and detach it once the rebuild is done
 ([09, 2](docs/09-cache-devices-fixes-results.md#2-attaching-and-detaching-a-cache-device-without-a-rebuild)).
 In September that cut a rebuild from ~10 days to 2–3, with DSM's SSD-cache sequential threshold at 0; a rebuild
-at the default threshold is untested. A member being rebuilt adds no redundancy until it is in sync, so losing its
+at the default threshold is untested. On the plain Linux box a rebuild with a 240 GiB local NVMe cache device
+took 40.7 hours (about 186 MB/s) against a projected 9.5 days without one (32.8 MB/s measured over the first 56 %)
+([10, section 7.1](docs/10-plain-linux-host.md#71-member-rebuild-plain-and-with-a-cache-device)); there a mirrored cache device
+has to be an LVM RAID1, not an md RAID1 ([10, section 7.2](docs/10-plain-linux-host.md#72-known-issue-an-md-raid1-cannot-be-the-regular-device-of-a-dm-zoned-cache-device-kernel-7210)). A member being rebuilt adds no redundancy until it is in sync, so losing its
 cache device during the rebuild only means starting that rebuild again; the detach afterwards keeps md degraded for
 a few minutes.
 A dm-cache volume cache on top of the plain RAID is fine to keep. In write-back mode it holds data that has
@@ -208,7 +214,8 @@ below were an experiment.
 | md repair or resync on an idle pool | 173–205 MB/s; a full pass takes ~33–40 h |
 | LUKS2 aes-xts 512-bit, `cryptsetup benchmark`, one thread | ~950 MiB/s encrypt, ~1020 MiB/s decrypt |
 | Pool mounted after a reboot inside the guest | ~90–100 s into boot (with cache layers: shutdown ~5 min, mount ~2.5 min after kernel start) |
-| Member rebuild (24.6 TiB) | ~26–30 MB/s, ~10 days; with a cache device 73–178 MB/s, 2–3 days |
+| Member rebuild (24.6 TiB), Synology | ~26–30 MB/s, ~10 days; with a cache device 73–178 MB/s, 2–3 days |
+| Member rebuild (24.6 TiB), plain Linux box | 32.8 MB/s over the first 56 % (stopped; ~9.5 days projected); with a 240 GiB NVMe cache device 40.7 h, ~186 MB/s ([10, section 7.1](docs/10-plain-linux-host.md#71-member-rebuild-plain-and-with-a-cache-device)) |
 | After a VMM power cycle of the guest | add ~2.5 min for re-attach and drive enumeration |
 | DSM itself on the drives: DSM 7.4 (SA6400, RR loader, "Kernel: custom") in a VM with **2 vCPU**, inside a Proxmox VE guest that owns the controller | Tested, and it works: a normal DSM RAID5 pool on the three drives. md resync 177–197 MB/s per disk with 2 vCPU, 111–117 MB/s with 4. The author decided to stay with OpenMediaVault. Recipe and caveats in [06, section 4](docs/06-alternatives-and-lessons.md#4-dsm-on-the-drives-through-a-nested-dsm-vm-tested-works) |
 
@@ -301,7 +308,7 @@ Read in this order:
    `dmzadm --repair` trap, `mdadm --replace`, crash test.
 10. [10 — The same stack on a plain Linux box](docs/10-plain-linux-host.md) (separate hardware):
     the three drives in a Minisforum N5 Air without any Synology, what that box needed, what was
-    measured there, and its problems.
+    measured there (including a member rebuild), and its problems and known issues.
 
 ## Repository layout
 

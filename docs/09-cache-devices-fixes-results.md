@@ -133,6 +133,8 @@ Reading it:
 - Keeping all three members cached was an experiment and is not the recommended setup. Recommended
   (October 2026): run the members plain, format a replacement drive with a cache device for its rebuild
   ([08, 3.3](08-caching.md#33-how-to-set-it-up)) and detach it afterwards (section 2); a volume cache on top of the RAID can stay ([08](08-caching.md)).
+  On the plain Linux box a mirrored cache device must be an LVM RAID1, not an md RAID1, on kernel 7.2.10
+  ([10, section 7.2](10-plain-linux-host.md#72-known-issue-an-md-raid1-cannot-be-the-regular-device-of-a-dm-zoned-cache-device-kernel-7210)).
 
 Raw logs, per-30-s samples and the NAS-side numbers (from a recorder on the NAS) for all three runs are
 kept with the author's notes; the benchmark script records drive bytes, cache fill and zone state every
@@ -373,6 +375,8 @@ SHR/RAID also has a second, RAID-level phase (`md2` repair) that reads the drive
 
 - A member rebuild onto a cached member with the patched module and the NAS at its default threshold
   (September's 73–178 MB/s were measured with the NAS threshold at 0 while the NAS itself was rebuilding).
+  The rebuild in [10, section 7.1](10-plain-linux-host.md#71-member-rebuild-plain-and-with-a-cache-device) used a local NVMe cache
+  device and no NAS, so it does not answer this.
 - Spreading the members over several port multipliers (section 5.3).
 - A crash with cached members and a large amount of data in the cache devices.
 

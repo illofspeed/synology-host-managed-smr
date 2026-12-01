@@ -19,6 +19,7 @@ automation for assembling the pool and recovering the cache is not included here
 4. [Measured on this box](#4-measured-on-this-box)
 5. [Problems](#5-problems)
 6. [Not measured](#6-not-measured)
+7. [Update 2026-12-01: member rebuild, a RAID1 limit, and a drill with a small cache](#7-update-2026-12-01-member-rebuild-a-raid1-limit-and-a-drill-with-a-small-cache)
 
 ## 1. The box and how the drives are attached
 
@@ -74,7 +75,9 @@ definition, and only then start the guest and restore autostart.
 
 What did not get simpler: moving the drives does not remove dm-zoned's buffering in the
 conventional zones or its reclaim work. A rebuild's duration also depends on the controller, the
-cache path and competing I/O, and a member rebuild has not been measured on this box.
+cache path and competing I/O. A member rebuild was measured on this box in November 2026
+([section 7.1](#71-member-rebuild-plain-and-with-a-cache-device)): about 9.5 days projected without a cache
+device, 40.7 hours with one.
 
 ## 3. Kernel: what this box needs
 
@@ -136,7 +139,9 @@ incremental-backup run wrote 3.2 GiB into the stack and caused 191.8 GiB of driv
   52–55 °C on 2026-11-17. On 2026-11-22, with five drives installed and the fan at full speed
   (about 3,570 RPM), the drives read 55–57 °C idle and the cache SSDs 64–65 °C. After work on the
   box's cooling the same day they read 48–50 °C, and 51–53 °C at the end of the write-back reset
-  drill. What that work was is not recorded, so this is not a recipe. The limit used here is
+  drill. During the later rebuilds and drills ([section 7](#7-update-2026-12-01-member-rebuild-a-raid1-limit-and-a-drill-with-a-small-cache))
+  the hottest HC680 read 54 °C (plain rebuild), 52 °C (rebuild with a cache device) and 48 °C (drills), with no pause for
+  temperature in any rebuild. What that work was is not recorded, so this is not a recipe. The limit used here is
   58 °C: load is stopped there. Plan the airflow before filling all five bays.
 - **A hard reset with a full volume cache is expensive without a recovery step.** On 2026-11-06 a
   held power button left all 491,519 cache blocks dirty and a copy-back of days
@@ -150,12 +155,114 @@ incremental-backup run wrote 3.2 GiB into the stack and caused 191.8 GiB of driv
 
 ## 6. Not measured
 
-- A member rebuild on this box.
+- A completed rebuild without a cache device (the plain run was stopped at 56 %, [section 7.1](#71-member-rebuild-plain-and-with-a-cache-device)),
+  and a consistency check of the rebuilt member (none was run).
 - Power at the wall and noise.
 - Writes with all five bays busy at once through the one JMB585.
-- A real power cut. The reset drills were guest resets; the drives stayed powered.
+- A real power cut. The reset drills (including those in [section 7.3](#73-reset-drills-with-a-16-gib-cache-2026-12-01)) were guest
+  resets; the drives stayed powered.
 - A 7.4 kernel without patches.
 - Hot-plugging a drive while the controller is passed to the guest.
+
+## 7. Update 2026-12-01: member rebuild, a RAID1 limit, and a drill with a small cache
+
+Measured on the same box between 2026-11-22 and 2026-12-01, in the storage VM, on a self-built
+kernel 7.2.10 with the dm-zoned changes of this guide. Times are CET. The pool was the usual
+dm-zoned (one per drive) → md RAID5 with a 512 KiB chunk. Every number in 7.1 is from the author's
+notes written while the runs were going; the raw sample logs stayed inside the VM and are not
+included here.
+
+### 7.1 Member rebuild, plain and with a cache device
+
+The same member was rebuilt three times. "Plain" is the layout this guide recommends for
+running; "with a cache device" is the one it recommends only for a rebuild
+([08, section 3.3](08-caching.md#33-how-to-set-it-up), [09, section 2](09-cache-devices-fixes-results.md#2-attaching-and-detaching-a-cache-device-without-a-rebuild)).
+The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virtual disk as in September.
+
+| Run | What | Result |
+|---|---|---|
+| T3a | Plain member; only the first 2 TiB rebuilt (`sync_max`) | 64,437 s (17.9 h), **34 MB/s** average |
+| T3b | Plain member, full rebuild, started 2026-11-24 02:26 | **Stopped at 55.8 %** (15.06 of 26.99 TB) after 127.1 h: **32.8 MB/s** average. Projected: about 9.5 days |
+| T3c | Same member re-formatted with a 240 GiB cache device, started 2026-11-29 09:59 | **Finished 2026-12-01 02:41**: 146,484 s (40.7 h) wall, about 40.4 h of rebuilding, **about 186 MB/s** average |
+
+- **The plain rebuild is about as slow as on the Synology.** It started at 184 MB/s (the start of the drive had been rewritten in
+  T3a) and fell to about 32 MB/s. The daily averages stayed between 31.8 and 33.8 MB/s and were flat across the drive
+  up to 56 %. The survivors stayed in sync throughout. The 9.5 days is a projection from 56 %; the run was
+  stopped to start T3c. A full 26.4 TB member at T3a's 34 MB/s would take about 9 days.
+- **A larger md stripe cache helped a little.** Raising `stripe_cache_size` from 256 to 4096 (on 2026-11-29, at about 09:30)
+  moved the rebuild from 28 to 35–36 MB/s, about 20–25 %. The drives' write load did not change: roughly twice
+  the rebuilt bytes were written, plus reads back from the member being rebuilt (the new member read about 31 MB/s while it
+  wrote 63–72). The 9.5 days does not include this gain.
+- **With the cache device the drive was no longer the bottleneck at first.** It started at 200 MB/s while the cache
+  filled. In the first 15 and 45 minutes the new member's drive read 0 MB/s and wrote 191–193 MB/s, against 198–201 MB/s
+  of rebuild progress: no read-back, about one drive byte per rebuilt byte. These are early samples only, not a
+  measurement of the whole run.
+- **It slowed down towards the end of the drive.** The rebuild ran at about 203 MB/s over the outer half, until about
+  2026-11-30 12:00. From that afternoon the cache was full (0 of 952 zones free) and the drive's own sequential write
+  set the pace: 184, 175, 157, 144, 131 and 117 MB/s at the inner end. The drive read 0 MB/s throughout. The cache holds
+  only about one hundredth of the member, so the author's reading is that the slowdown is the drive's inner-zone speed,
+  which the cache no longer hid once it was full. The plain run showed no such slope up to 56 %, but it never reached
+  the inner part either. The cause was not tested.
+- **Result: about 9.5 days projected → 40.7 hours measured, about 5.7 times faster.** Read this with care: the
+  comparison is the finished T3c against the stopped T3b's projection, and it is one drive, one
+  run each. It points the same way as the September Synology result (2–3 days against about 10) and does not replace it: the
+  cache here is local and the Synology's was behind DSM.
+- **The rebuilt member was not checked.** `mismatch_cnt` read 18,344 afterwards. The author's note calls it a leftover
+  counter (a recovery does not compare), but no check pass was run to confirm it (it would take about 37 h), so the
+  rebuilt member is **not** verified clean here.
+- **The write load on the cache SSDs was not recorded** beyond the early samples above.
+- **The cache mirror was built by hand for this test.** The two cache SSDs were used whole, as an LVM RAID1, not as the
+  258 GiB md RAID1 partitions of [section 1](#1-the-box-and-how-the-drives-are-attached); see 7.2 for why. That layout is
+  therefore not the production one, and the author's automation did not know about this cache device.
+- The LVM mirror's own initial sync ran until about 10:20 on 2026-11-29, so the early cache-SSD figures include it.
+
+### 7.2 Known issue: an md RAID1 cannot be the regular device of a dm-zoned cache device (kernel 7.2.10)
+
+- **Symptom.** `dmzadm --format <cache device> <zoned drive>` succeeds, but creating the target fails:
+  `device-mapper: table: ...: zone sectors is not consistent across all zoned devices`, then
+  `Cannot calculate initial queue limits`.
+- **Cause.** The device-mapper core stacks the limits of all underlying devices and takes the zone size from the
+  gcd of their `chunk_sectors` before dm-zoned's own limits hook runs (`drivers/md/dm-table.c` in 7.2). An md RAID1
+  sets `chunk_sectors` to 131,072 sectors (64 MiB) in `raid1_set_limits()` (`drivers/md/raid1.c`), whatever the
+  bitmap: removing the bitmap and restarting changed nothing. On this box the RAID1's `chunk_sectors` was 131,072, its
+  member SSDs 0 and the host-managed HC680 524,288 (256 MiB zones), so the zone size became 131,072 and the HC680
+  "did not match".
+- **Scope.** Seen on 7.2.10 only. It was **not checked** on mainline or older kernels, nor in which release the
+  RAID1 limit appeared. It affects an md RAID1 used as the regular (cache) device of a dm-zoned target; the
+  dm-cache volume cache on an md RAID1, which this guide uses, worked on the same box and is not affected.
+- **Workaround used.** Take the two SSDs out of md, build an LVM RAID1 on them (`lvcreate --type raid1 -m1 ...`; its
+  `chunk_sectors` is 0), then `dmzadm --format` on that logical volume and a normal `zoned` table. That is what the
+  rebuild in 7.1 ran on. A plain partition (also chunk 0) should avoid the problem for the same reason, but without
+  redundancy; it was not tried. An LVM RAID1 was not compared with an md RAID1 for behaviour after a crash.
+- **What this means for the recommendation.** The advice to give a replacement drive a cache device for its rebuild
+  stands, but on this kernel a mirrored cache device needs one of the above, or a fix in the device-mapper core
+  or dm-zoned.
+
+### 7.3 Reset drills with a 16 GiB cache (2026-12-01)
+
+Three guest resets (`echo b > /proc/sysrq-trigger`, 3 s after a state record, while a 120-second writer ran), one per
+cache mode. The pool: md RAID5 over the three dm-zoned drives, LUKS2, **btrfs** (the drills of
+[08, section 7.1](08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22) used XFS), and a **16 GiB** dm-cache
+volume cache (32,768 blocks of 512 KiB) on an md RAID1 of two 20 GiB partitions. A 22.6 GiB set of files was
+checked against checksum manifests after each reset. Recovery was the author's automatic compare-and-copy step at boot,
+which is not published here, as before.
+
+| Case | Reset to pool online | Cache blocks mapped | Differed from the RAID and copied | Files checked |
+|---|---|---|---|---|
+| Cache never cleanly shut down | 1 min 41 s | 2,202 | 0 | 1,009 + 1,003, 0 bad |
+| Writethrough | 1 min 39 s | 3,270 | 0 | + 1,002, 0 bad |
+| Write-back, 1,219 dirty blocks at the reset | 2 min 08 s | 5,141 | 1,219 (a second compare: 0) | + 1,004, 0 bad |
+
+- **Do not read these times as an improvement on the 11 min 37 s and 22 min 18 s of section 4.** Those drills had a
+  full 240 GiB cache (491,509 blocks mapped); these had a 16 GiB cache with 2,202 to 5,141 of 32,768 blocks mapped,
+  and the time scales with the mapped blocks. They show that the recovery step also works with btrfs on top and
+  that nothing was lost in write-back mode; nothing more.
+- All three recoveries ran by themselves: the automatic step started at boot (reason: unclean cache superblock),
+  compared and copied, and the pool then mounted. The cache mappings were kept and marked clean (the cache stayed warm).
+- No kernel oops, and no repeat of the 2026-11-15 failure in which the cache's metadata hints were missing. The
+  drives stayed at or below 48 °C.
+- These were again guest resets with powered drives, and one run per case; the build of the recovery tool used is
+  not published either.
 
 ## Other pages
 
