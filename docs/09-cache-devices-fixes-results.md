@@ -133,8 +133,8 @@ Reading it:
 - Keeping all three members cached was an experiment and is not the recommended setup. Recommended
   (October 2026): run the members plain, format a replacement drive with a cache device for its rebuild
   ([08, 3.3](08-caching.md#33-how-to-set-it-up)) and detach it afterwards (section 2); a volume cache on top of the RAID can stay ([08](08-caching.md)).
-  On the plain Linux box a mirrored cache device must be an LVM RAID1, not an md RAID1, on kernel 7.2.10
-  ([10, section 7.2](10-plain-linux-host.md#72-known-issue-an-md-raid1-cannot-be-the-regular-device-of-a-dm-zoned-cache-device-kernel-7210)).
+  On the plain Linux box a mirrored cache device must be an LVM RAID1, not an md RAID1, on kernels 7.2.10, 7.3.6 and 7.4-rc5
+  ([10, section 7.2](10-plain-linux-host.md#72-known-issue-an-md-raid1-cannot-be-the-regular-device-of-a-dm-zoned-cache-device-kernels-7210-736-74-rc5)).
 
 Raw logs, per-30-s samples and the NAS-side numbers (from a recorder on the NAS) for all three runs are
 kept with the author's notes; the benchmark script records drive bytes, cache fill and zone state every

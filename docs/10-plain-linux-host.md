@@ -77,7 +77,7 @@ What did not get simpler: moving the drives does not remove dm-zoned's buffering
 conventional zones or its reclaim work. A rebuild's duration also depends on the controller, the
 cache path and competing I/O. A member rebuild was measured on this box in November 2026
 ([section 7.1](#71-member-rebuild-plain-and-with-a-cache-device)): about 9.5 days projected without a cache
-device, 40.7 hours with one.
+device, 40.7 hours with one (with a larger md stripe cache as a second change).
 
 ## 3. Kernel: what this box needs
 
@@ -183,7 +183,7 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
 |---|---|---|
 | T3a | Plain member; only the first 2 TiB rebuilt (`sync_max`) | 64,437 s (17.9 h), **34 MB/s** average |
 | T3b | Plain member, full rebuild, started 2026-11-24 02:26 | Last sample after 127.1 h: 55.8 % (15.06 of 26.99 TB), **32.8 MB/s** average; stopped shortly afterwards at about 56 %. Projected: about 9.5 days |
-| T3c | Same member re-formatted with a 240 GiB cache device, started 2026-11-29 09:59 | **Finished 2026-12-01 02:41**: 146,484 s (40.7 h) wall, about 40.4 h of rebuilding, **about 186 MB/s** average over the rebuilding time (about 184 MB/s over the wall time) |
+| T3c | Same member re-formatted with a 240 GiB cache device, started 2026-11-29 09:59 | **Finished 2026-12-01 02:41**: 146,484 s (40.7 h) wall, including a 15-minute manual pause for an unrelated test, so about 40.4 h of rebuilding; **about 186 MB/s** average over the rebuilding time (about 184 MB/s over the wall time) |
 
 - **The plain rebuild is about as slow as on the Synology.** It started at 184 MB/s (the start of the drive had been rewritten in
   T3a) and fell to about 32 MB/s. The daily averages stayed between 31.8 and 33.8 MB/s and were flat over the
@@ -197,8 +197,8 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
   filled. In the first 15 and 45 minutes the new member's drive read 0 MB/s and wrote 191–193 MB/s, against 198–201 MB/s
   of rebuild progress: no read-back, about one drive byte per rebuilt byte. These are early samples only, not a
   measurement of the whole run.
-- **It slowed down towards the end of the drive.** The rebuild ran at about 203 MB/s over the outer half, until about
-  2026-11-30 12:00. From that afternoon the cache was full (0 of 952 zones free) and the drive's own sequential write
+- **It slowed down towards the end of the drive.** The rebuild ran at about 203 MB/s for its first 26 hours or so, until about
+  2026-11-30 12:00 (by arithmetic about the first 70 % of the drive; the position was not recorded). From that afternoon the cache was full (0 of 952 zones free) and the drive's own sequential write
   set the pace: 184, 175, 157, 144, 131 and 117 MB/s at the inner end. The drive read 0 MB/s throughout. The cache holds
   only about one hundredth of the member, so the author's reading is that the slowdown is the drive's inner-zone speed,
   which the cache no longer hid once it was full. The plain run showed no such slope up to 56 %, but it never reached
@@ -211,13 +211,15 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
 - **The rebuilt member was not checked.** `mismatch_cnt` read 18,344 afterwards. The author's note calls it a leftover
   counter (a recovery does not compare), but no check pass was run to confirm it (it would take about 37 h), so the
   rebuilt member is **not** verified clean here.
-- **The write load on the cache SSDs was not recorded** beyond the early samples above.
-- **The cache mirror was built by hand for this test.** The two cache SSDs were used whole, as an LVM RAID1, not as the
-  258 GiB md RAID1 partitions of [section 1](#1-the-box-and-how-the-drives-are-attached); see 7.2 for why. That layout is
+- **The write load on the cache SSDs was sampled only at the start**: in the 15- and 45-minute samples one SSD read
+  163–339 MB/s and wrote 201–209 MB/s, and those figures include the LVM mirror's own initial sync, which ran until
+  about 10:20 on 2026-11-29. Nothing was recorded for the rest of the run.
+- **The cache mirror was built by hand for this test.** The md RAID1 on the two 258 GiB cache partitions of
+  [section 1](#1-the-box-and-how-the-drives-are-attached) held nothing at the time; it was taken apart and an LVM RAID1
+  was built on the same two partitions instead (the rest of each SSD was not touched); see 7.2 for why. That layout is
   therefore not the production one, and the author's automation did not know about this cache device.
-- The LVM mirror's own initial sync ran until about 10:20 on 2026-11-29, so the early cache-SSD figures include it.
 
-### 7.2 Known issue: an md RAID1 cannot be the regular device of a dm-zoned cache device (kernel 7.2.10)
+### 7.2 Known issue: an md RAID1 cannot be the regular device of a dm-zoned cache device (kernels 7.2.10, 7.3.6, 7.4-rc5)
 
 - **Symptom.** `dmzadm --format <cache device> <zoned drive>` succeeds, but creating the target fails:
   `device-mapper: table: ...: zone sectors is not consistent across all zoned devices`, then
@@ -228,18 +230,23 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
   bitmap: removing the bitmap and restarting changed nothing. On this box the RAID1's `chunk_sectors` was 131,072, its
   member SSDs 0 and the host-managed HC680 524,288 (256 MiB zones), so the zone size became 131,072 and the HC680
   "did not match".
-- **Scope.** Seen on 7.2.10 only. It was **not checked** on mainline or older kernels, nor in which release the
-  RAID1 limit appeared. It affects an md RAID1 used as the regular (cache) device of a dm-zoned target; the
+- **Scope.** Seen on this box on a self-built 7.2.10 with real drives. Later reproduced in a test VM with
+  memory-backed emulated devices (a zoned null_blk with 256 MiB zones and loop devices) on vanilla 7.3.6 and
+  7.4-rc5; there an md RAID0 (512 KiB chunk) and a dm-linear over an md RAID1 failed the same way, and an LVM RAID1 or a
+  bare loop device worked. The same test passed on Debian's 6.12.118 kernel, where the md RAID1 and RAID0 reported
+  `chunk_sectors` 0. Other kernels, and the release in which the RAID1 limit appeared, were **not checked**. It affects an md RAID1 used as the regular (cache) device of a dm-zoned target; the
   dm-cache volume cache on an md RAID1, which this guide uses, worked on the same box and is not affected.
-- **Workaround used (lab, empty cache).** In the lab the two SSDs were taken out of md while the mirror held nothing, an
-  LVM RAID1 was built on them (`lvcreate --type raid1 -m1 ...`; its `chunk_sectors` is 0), and `dmzadm --format` was
+- **Workaround used (lab, empty cache).** In the lab the two SSD partitions were taken out of md while the mirror held nothing, an
+  LVM RAID1 was built on them (`lvcreate --type raid1 -m1 ...`; its `chunk_sectors` read 0 here), and `dmzadm --format` was
   run on that logical volume with a normal `zoned` table. That is what the rebuild in 7.1 ran on. **Do not repeat this
   on a cache device that holds data**: with write-back caching it can hold the only copy of recent writes. Detach and
   flush it first ([09, section 2](09-cache-devices-fixes-results.md#2-attaching-and-detaching-a-cache-device-without-a-rebuild),
-  [08, section 3.2](08-caching.md#32-attaching-and-removing-a-cache-device)). A plain partition (also chunk 0) should avoid the problem for the same reason, but without
+  [08, section 3.2](08-caching.md#32-attaching-and-removing-a-cache-device)). Both an LVM RAID1 and a plain partition take their limits
+  from the disks under them, so check the `chunk_sectors` of the device you give `dmzadm` (`/sys/block/dm-N/queue/chunk_sectors`
+  for an LV; a partition has its disk's value): it must read 0 (or a multiple of the zone size). A plain partition should then avoid the problem as well, but without
   redundancy; it was not tried. An LVM RAID1 was not compared with an md RAID1 for behaviour after a crash.
 - **What this means for the recommendation.** The advice to give a replacement drive a cache device for its rebuild
-  stands, but on this kernel a mirrored cache device needs one of the above, or a fix in the device-mapper core
+  stands, but on these kernels a mirrored cache device needs one of the above, or a fix in the device-mapper core
   or dm-zoned.
 
 ### 7.3 Reset drills with a 16 GiB cache (2026-12-01)

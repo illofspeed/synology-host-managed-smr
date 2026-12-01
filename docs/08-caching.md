@@ -23,9 +23,10 @@ Each test ran once.
 > is being rebuilt: format the replacement drive with one (section 3.3) and detach it when the rebuild
 > is done ([09, 2](09-cache-devices-fixes-results.md#2-attaching-and-detaching-a-cache-device-without-a-rebuild)).
 > The 2–3-day rebuild in section 3 was measured with DSM's SSD-cache threshold at 0 (section 5).
-> On the plain Linux box a rebuild with a local 240 GiB NVMe cache device took 40.7 hours against a projected 9.5 days
-> without ([10, section 7.1](10-plain-linux-host.md#71-member-rebuild-plain-and-with-a-cache-device)); an md RAID1 cannot be used
-> as that cache device on kernel 7.2.10 ([10, section 7.2](10-plain-linux-host.md#72-known-issue-an-md-raid1-cannot-be-the-regular-device-of-a-dm-zoned-cache-device-kernel-7210))).
+> On the plain Linux box a rebuild with a local 240 GiB NVMe cache device (and a larger md stripe cache) took 40.7 hours
+> against a projected 9.5 days without
+> ([10, section 7.1](10-plain-linux-host.md#71-member-rebuild-plain-and-with-a-cache-device)); an md RAID1 cannot be used
+> as that cache device on kernels 7.2.10, 7.3.6 and 7.4-rc5 ([10, section 7.2](10-plain-linux-host.md#72-known-issue-an-md-raid1-cannot-be-the-regular-device-of-a-dm-zoned-cache-device-kernels-7210-736-74-rc5)).
 > A member being rebuilt adds no redundancy until it is in sync, so losing its cache device during
 > the rebuild only means starting that rebuild again; the detach afterwards keeps md degraded for a
 > few minutes.
