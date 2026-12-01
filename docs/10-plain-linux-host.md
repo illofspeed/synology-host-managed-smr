@@ -182,15 +182,15 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
 | Run | What | Result |
 |---|---|---|
 | T3a | Plain member; only the first 2 TiB rebuilt (`sync_max`) | 64,437 s (17.9 h), **34 MB/s** average |
-| T3b | Plain member, full rebuild, started 2026-11-24 02:26 | **Stopped at 55.8 %** (15.06 of 26.99 TB) after 127.1 h: **32.8 MB/s** average. Projected: about 9.5 days |
-| T3c | Same member re-formatted with a 240 GiB cache device, started 2026-11-29 09:59 | **Finished 2026-12-01 02:41**: 146,484 s (40.7 h) wall, about 40.4 h of rebuilding, **about 186 MB/s** average |
+| T3b | Plain member, full rebuild, started 2026-11-24 02:26 | Last sample after 127.1 h: 55.8 % (15.06 of 26.99 TB), **32.8 MB/s** average; stopped shortly afterwards at about 56 %. Projected: about 9.5 days |
+| T3c | Same member re-formatted with a 240 GiB cache device, started 2026-11-29 09:59 | **Finished 2026-12-01 02:41**: 146,484 s (40.7 h) wall, about 40.4 h of rebuilding, **about 186 MB/s** average over the rebuilding time (about 184 MB/s over the wall time) |
 
 - **The plain rebuild is about as slow as on the Synology.** It started at 184 MB/s (the start of the drive had been rewritten in
-  T3a) and fell to about 32 MB/s. The daily averages stayed between 31.8 and 33.8 MB/s and were flat across the drive
-  up to 56 %. The survivors stayed in sync throughout. The 9.5 days is a projection from 56 %; the run was
-  stopped to start T3c. A full 26.4 TB member at T3a's 34 MB/s would take about 9 days.
+  T3a) and fell to about 32 MB/s. The daily averages stayed between 31.8 and 33.8 MB/s and were flat over the
+  first 56 % of the drive. The survivors stayed in sync throughout. The 9.5 days is a projection from 56 %; the run was
+  stopped to start T3c. A full member of about 27 TB at T3a's 34 MB/s would take about 9 days.
 - **A larger md stripe cache helped a little.** Raising `stripe_cache_size` from 256 to 4096 (on 2026-11-29, at about 09:30)
-  moved the rebuild from 28 to 35–36 MB/s, about 20–25 %. The drives' write load did not change: roughly twice
+  moved the rebuild from 28 to 35–36 MB/s, about 25–29 %. T3c ran with the 4096 setting from the start, while most of T3b ran with 256. The drives' write load did not change: roughly twice
   the rebuilt bytes were written, plus reads back from the member being rebuilt (the new member read about 31 MB/s while it
   wrote 63–72). The 9.5 days does not include this gain.
 - **With the cache device the drive was no longer the bottleneck at first.** It started at 200 MB/s while the cache
@@ -203,9 +203,10 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
   only about one hundredth of the member, so the author's reading is that the slowdown is the drive's inner-zone speed,
   which the cache no longer hid once it was full. The plain run showed no such slope up to 56 %, but it never reached
   the inner part either. The cause was not tested.
-- **Result: about 9.5 days projected → 40.7 hours measured, about 5.7 times faster.** Read this with care: the
-  comparison is the finished T3c against the stopped T3b's projection, and it is one drive, one
-  run each. It points the same way as the September Synology result (2–3 days against about 10) and does not replace it: the
+- **Result: about 9.5 days projected → 40.7 hours measured, about 5.6 times faster** (the ratio of the average rates,
+  186 to 32.8 MB/s, is 5.7). Read this with care: the comparison is the finished T3c against the stopped T3b's
+  projection, it is one drive, one run each, and **the cache device was not the only change**: T3c also ran with
+  `stripe_cache_size` 4096, which was worth about 25–29 % in T3b. The two changes were not separated. It points the same way as the September Synology result (2–3 days against about 10) and does not replace it: the
   cache here is local and the Synology's was behind DSM.
 - **The rebuilt member was not checked.** `mismatch_cnt` read 18,344 afterwards. The author's note calls it a leftover
   counter (a recovery does not compare), but no check pass was run to confirm it (it would take about 37 h), so the
@@ -230,9 +231,12 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
 - **Scope.** Seen on 7.2.10 only. It was **not checked** on mainline or older kernels, nor in which release the
   RAID1 limit appeared. It affects an md RAID1 used as the regular (cache) device of a dm-zoned target; the
   dm-cache volume cache on an md RAID1, which this guide uses, worked on the same box and is not affected.
-- **Workaround used.** Take the two SSDs out of md, build an LVM RAID1 on them (`lvcreate --type raid1 -m1 ...`; its
-  `chunk_sectors` is 0), then `dmzadm --format` on that logical volume and a normal `zoned` table. That is what the
-  rebuild in 7.1 ran on. A plain partition (also chunk 0) should avoid the problem for the same reason, but without
+- **Workaround used (lab, empty cache).** In the lab the two SSDs were taken out of md while the mirror held nothing, an
+  LVM RAID1 was built on them (`lvcreate --type raid1 -m1 ...`; its `chunk_sectors` is 0), and `dmzadm --format` was
+  run on that logical volume with a normal `zoned` table. That is what the rebuild in 7.1 ran on. **Do not repeat this
+  on a cache device that holds data**: with write-back caching it can hold the only copy of recent writes. Detach and
+  flush it first ([09, section 2](09-cache-devices-fixes-results.md#2-attaching-and-detaching-a-cache-device-without-a-rebuild),
+  [08, section 3.2](08-caching.md#32-attaching-and-removing-a-cache-device)). A plain partition (also chunk 0) should avoid the problem for the same reason, but without
   redundancy; it was not tried. An LVM RAID1 was not compared with an md RAID1 for behaviour after a crash.
 - **What this means for the recommendation.** The advice to give a replacement drive a cache device for its rebuild
   stands, but on this kernel a mirrored cache device needs one of the above, or a fix in the device-mapper core
@@ -241,22 +245,23 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
 ### 7.3 Reset drills with a 16 GiB cache (2026-12-01)
 
 Three guest resets (`echo b > /proc/sysrq-trigger`, 3 s after a state record, while a 120-second writer ran), one per
-cache mode. The pool: md RAID5 over the three dm-zoned drives, LUKS2, **btrfs** (the drills of
+case (two were writethrough, one was write-back). The pool: md RAID5 over the three dm-zoned drives, LUKS2, **btrfs** (the drills of
 [08, section 7.1](08-caching.md#71-reset-drills-with-a-full-cache-2026-11-22) used XFS), and a **16 GiB** dm-cache
 volume cache (32,768 blocks of 512 KiB) on an md RAID1 of two 20 GiB partitions. A 22.6 GiB set of files was
 checked against checksum manifests after each reset. Recovery was the author's automatic compare-and-copy step at boot,
 which is not published here, as before.
 
-| Case | Reset to pool online | Cache blocks mapped | Differed from the RAID and copied | Files checked |
+| Case | Reset to pool online | Cache blocks mapped (at recovery) | Differed from the RAID and copied | Files checked |
 |---|---|---|---|---|
 | Cache never cleanly shut down | 1 min 41 s | 2,202 | 0 | 1,009 + 1,003, 0 bad |
 | Writethrough | 1 min 39 s | 3,270 | 0 | + 1,002, 0 bad |
-| Write-back, 1,219 dirty blocks at the reset | 2 min 08 s | 5,141 | 1,219 (a second compare: 0) | + 1,004, 0 bad |
+| Write-back (a sample just before the reset showed 5,131 mapped, 1,219 of them dirty) | 2 min 08 s | 5,141 | 1,219 (a second compare: 0) | + 1,004, 0 bad |
 
 - **Do not read these times as an improvement on the 11 min 37 s and 22 min 18 s of section 4.** Those drills had a
-  full 240 GiB cache (491,509 blocks mapped); these had a 16 GiB cache with 2,202 to 5,141 of 32,768 blocks mapped,
-  and the time scales with the mapped blocks. They show that the recovery step also works with btrfs on top and
-  that nothing was lost in write-back mode; nothing more.
+  full 240 GiB cache (about 491,500 blocks mapped); these had a 16 GiB cache with 2,202 to 5,141 of 32,768 blocks mapped,
+  and the time presumably depends mostly on the mapped blocks (boot, assembly and copying also count; this was not
+  separated). They show that the recovery step also works with btrfs on top: every file in the manifests verified, and
+  in write-back mode a second compare found no mapped block that still differed; nothing more.
 - All three recoveries ran by themselves: the automatic step started at boot (reason: unclean cache superblock),
   compared and copied, and the pool then mounted. The cache mappings were kept and marked clean (the cache stayed warm).
 - No kernel oops, and no repeat of the 2026-11-15 failure in which the cache's metadata hints were missing. The
