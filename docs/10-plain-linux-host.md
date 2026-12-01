@@ -248,6 +248,11 @@ The cache device here was **240 GiB on the box's own NVMe SSDs**, not a NAS virt
 - **What this means for the recommendation.** The advice to give a replacement drive a cache device for its rebuild
   stands, but on these kernels a mirrored cache device needs one of the above, or a fix in the device-mapper core
   or dm-zoned.
+- **Fix proposed upstream (2026-12-01).** The defect is in the device-mapper core, not in md: it takes the zone size
+  from a value that only means "zone size" when every device of the target is zoned. md RAID0/RAID10 and dm-stripe
+  report that value since 6.17, md RAID1 since 7.3 and 7.2.y. An RFC patch, "dm-table: take the zone size from the zoned
+  devices of a target", was sent to dm-devel with the report:
+  <https://lore.kernel.org/all/20261201121037.366367-1-illofspeed@gmail.com/>. Not merged as of 2026-12-01.
 
 ### 7.3 Reset drills with a 16 GiB cache (2026-12-01)
 
